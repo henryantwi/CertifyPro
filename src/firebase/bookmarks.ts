@@ -6,6 +6,7 @@ import {
   addDoc,
   deleteDoc,
   doc,
+  updateDoc,
 } from 'firebase/firestore';
 import { db } from './config';
 import { Bookmark } from '../types';
@@ -32,6 +33,13 @@ export async function addBookmark(
 
 export async function removeBookmark(bookmarkId: string): Promise<void> {
   await deleteDoc(doc(db, 'bookmarks', bookmarkId));
+}
+
+export async function updateBookmarkNotes(
+  bookmarkId: string,
+  notes: string,
+): Promise<void> {
+  await updateDoc(doc(db, 'bookmarks', bookmarkId), { notes });
 }
 
 export async function isQuestionBookmarked(

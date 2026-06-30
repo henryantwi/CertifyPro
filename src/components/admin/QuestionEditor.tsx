@@ -24,6 +24,7 @@ import {
   ArrowUpward,
   ArrowDownward,
 } from '@mui/icons-material';
+import { memo } from 'react';
 import type { QuestionType } from '../../types';
 import {
   QUESTION_TYPES,
@@ -42,7 +43,7 @@ interface QuestionEditorProps {
 
 const TYPES_WITH_OPTIONS: QuestionType[] = ['single-choice', 'multiple-choice', 'drag-drop'];
 
-export const QuestionEditor = ({
+const QuestionEditorInner = ({
   question,
   index,
   validation,
@@ -396,3 +397,5 @@ export const QuestionEditor = ({
     </Paper>
   );
 };
+
+export const QuestionEditor = memo(QuestionEditorInner);

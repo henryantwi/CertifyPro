@@ -1,107 +1,417 @@
-import { Outlet } from 'react-router';
-import { Box, AppBar, Toolbar, Typography, IconButton, Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Divider, Avatar, Menu, MenuItem } from '@mui/material';
-import { Menu as MenuIcon, Dashboard, School, Bookmarks, BarChart, Settings, AdminPanelSettings, Logout, Login } from '@mui/icons-material';
+import { Outlet, useNavigate, useLocation } from 'react-router';
+import {
+  Box,
+  AppBar,
+  Toolbar,
+  Typography,
+  IconButton,
+  Drawer,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Divider,
+  Avatar,
+  Menu,
+  MenuItem,
+  Tooltip,
+  useMediaQuery,
+} from '@mui/material';
+import {
+  Menu as MenuIcon,
+  Dashboard as DashboardIcon,
+  School,
+  Bookmarks as BookmarksIcon,
+  BarChart,
+  Settings as SettingsIcon,
+  AdminPanelSettings,
+  Logout,
+  Login as LoginIcon,
+  LightMode,
+  DarkMode,
+  SettingsBrightness,
+  Person,
+} from '@mui/icons-material';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useAppStore } from '../../store/useStore';
 import { useAuth } from '../../firebase/auth';
 import { auth } from '../../firebase/config';
 import { signOut } from 'firebase/auth';
-import { useNavigate, useLocation } from 'react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useTheme } from '@mui/material/styles';
 
-const DRAWER_WIDTH = 280;
+const DRAWER_WIDTH = 264;
+
+const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
+  { match: /^\/dashboard/, title: 'Dashboard' },
+  { match: /^\/catalog\/[^/]+/, title: 'Certification' },
+  { match: /^\/catalog/, title: 'Catalog' },
+  { match: /^\/analytics/, title: 'Analytics' },
+  { match: /^\/bookmarks/, title: 'Bookmarks' },
+  { match: /^\/settings/, title: 'Settings' },
+  { match: /^\/profile/, title: 'Profile' },
+  { match: /^\/admin/, title: 'Admin Portal' },
+  { match: /^\/exam\/[^/]+/, title: 'Exam' },
+];
+
+const resolvePageTitle = (pathname: string): string => {
+  const match = ROUTE_TITLES.find((r) => r.match.test(pathname));
+  return match?.title ?? 'CertifyPro';
+};
 
 export const AppLayout = ({ children }: { children?: React.ReactNode }) => {
-  const { sidebarOpen, toggleSidebar } = useAppStore();
+  const sidebarOpen = useAppStore((s) => s.sidebarOpen);
+  const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
+  const toggleSidebar = useAppStore((s) => s.toggleSidebar);
+  const themeMode = useAppStore((s) => s.themeMode);
+  const setThemeMode = useAppStore((s) => s.setThemeMode);
+
   const { user, isAdmin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
 
-  const handleMenu = (event: React.MouseEvent<HTMLElement>) => {
-    setAnchorEl(event.currentTarget);
-  };
+  const theme = useTheme();
+  const isMdUp = useMediaQuery(theme.breakpoints.up('md'));
 
-  const handleClose = () => {
-    setAnchorEl(null);
+  const [userAnchor, setUserAnchor] = useState<null | HTMLElement>(null);
+  const [profileAnchor, setProfileAnchor] = useState<null | HTMLElement>(null);
+  const [themeAnchor, setThemeAnchor] = useState<null | HTMLElement>(null);
+
+  // Auto-close sidebar when navigating on mobile, default-open on desktop
+  useEffect(() => {
+    if (!isMdUp) setSidebarOpen(false);
+    else setSidebarOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMdUp]);
+
+  useEffect(() => {
+    if (!isMdUp) setSidebarOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
+
+  const handleUserMenu = (e: React.MouseEvent<HTMLElement>) =>
+    setUserAnchor(e.currentTarget);
+  const handleProfileMenu = (e: React.MouseEvent<HTMLElement>) =>
+    setProfileAnchor(e.currentTarget);
+  const handleThemeMenu = (e: React.MouseEvent<HTMLElement>) =>
+    setThemeAnchor(e.currentTarget);
+
+  const closeAll = () => {
+    setUserAnchor(null);
+    setProfileAnchor(null);
+    setThemeAnchor(null);
   };
 
   const handleLogout = async () => {
     await signOut(auth);
-    handleClose();
+    closeAll();
     navigate('/');
   };
 
   const menuItems = [
-    { text: 'Dashboard', icon: <Dashboard />, path: '/dashboard' },
+    { text: 'Dashboard', icon: <DashboardIcon />, path: '/dashboard' },
     { text: 'Certifications', icon: <School />, path: '/catalog' },
     { text: 'Analytics', icon: <BarChart />, path: '/analytics' },
-    { text: 'Bookmarks', icon: <Bookmarks />, path: '/bookmarks' },
-    { text: 'Settings', icon: <Settings />, path: '/settings' },
+    { text: 'Bookmarks', icon: <BookmarksIcon />, path: '/bookmarks' },
+    { text: 'Settings', icon: <SettingsIcon />, path: '/settings' },
+  ];
+  if (isAdmin) {
+    menuItems.push({
+      text: 'Admin Portal',
+      icon: <AdminPanelSettings />,
+      path: '/admin',
+    });
+  }
+
+  const pageTitle = resolvePageTitle(location.pathname);
+
+  const themeIcon =
+    themeMode === 'light' ? (
+      <LightMode />
+    ) : themeMode === 'dark' ? (
+      <DarkMode />
+    ) : (
+      <SettingsBrightness />
+    );
+
+  const renderUserMenuItems = (closeFn: () => void) => [
+    <MenuItem
+      key="profile"
+      onClick={() => {
+        closeFn();
+        navigate('/profile');
+      }}
+    >
+      <ListItemIcon>
+        <Person fontSize="small" />
+      </ListItemIcon>
+      Profile
+    </MenuItem>,
+    <MenuItem
+      key="settings"
+      onClick={() => {
+        closeFn();
+        navigate('/settings');
+      }}
+    >
+      <ListItemIcon>
+        <SettingsIcon fontSize="small" />
+      </ListItemIcon>
+      Settings
+    </MenuItem>,
+    <Divider key="divider" />,
+    <MenuItem key="logout" onClick={handleLogout}>
+      <ListItemIcon>
+        <Logout fontSize="small" />
+      </ListItemIcon>
+      Sign out
+    </MenuItem>,
   ];
 
-  if (isAdmin) {
-    menuItems.push({ text: 'Admin Portal', icon: <AdminPanelSettings />, path: '/admin' });
-  }
+  const drawerContent = (
+    <>
+      <Toolbar />
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+          py: 2,
+        }}
+      >
+        <List sx={{ flexGrow: 1 }}>
+          {menuItems.map((item) => {
+            const selected =
+              item.path === '/'
+                ? location.pathname === '/'
+                : location.pathname.startsWith(item.path);
+            return (
+              <ListItem key={item.text} disablePadding>
+                <ListItemButton
+                  selected={selected}
+                  onClick={() => navigate(item.path)}
+                  sx={{
+                    mx: 1,
+                    borderRadius: 1,
+                    mb: 0.5,
+                    '&.Mui-selected': {
+                      bgcolor: 'primary.main',
+                      color: 'primary.contrastText',
+                      '& .MuiListItemIcon-root': {
+                        color: 'primary.contrastText',
+                      },
+                      '&:hover': { bgcolor: 'primary.dark' },
+                    },
+                  }}
+                >
+                  <ListItemIcon
+                    sx={{
+                      minWidth: 40,
+                      color: selected ? 'primary.contrastText' : 'text.secondary',
+                    }}
+                  >
+                    {item.icon}
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={
+                      <Typography sx={{ fontWeight: selected ? 600 : 500 }}>
+                        {item.text}
+                      </Typography>
+                    }
+                  />
+                </ListItemButton>
+              </ListItem>
+            );
+          })}
+        </List>
+
+        <Divider sx={{ mx: 1, mb: 1 }} />
+        {user ? (
+          <Box sx={{ px: 1.5 }}>
+            <ListItemButton
+              onClick={handleProfileMenu}
+              sx={{ borderRadius: 1.5, py: 1 }}
+            >
+              <Avatar
+                src={user.photoURL || ''}
+                alt={user.displayName || 'User'}
+                sx={{ width: 36, height: 36, mr: 1.5 }}
+              />
+              <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                <Typography
+                  variant="body2"
+                  noWrap
+                  sx={{ fontWeight: 600 }}
+                >
+                  {user.displayName || 'User'}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  noWrap
+                  sx={{ color: 'text.secondary', display: 'block' }}
+                >
+                  {user.email}
+                </Typography>
+              </Box>
+            </ListItemButton>
+          </Box>
+        ) : (
+          <Box sx={{ px: 1.5 }}>
+            <ListItemButton
+              onClick={() => navigate('/login')}
+              sx={{ borderRadius: 1.5, py: 1 }}
+            >
+              <ListItemIcon>
+                <LoginIcon />
+              </ListItemIcon>
+              <ListItemText primary="Sign in" />
+            </ListItemButton>
+          </Box>
+        )}
+      </Box>
+    </>
+  );
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
       <AppBar
         position="fixed"
+        elevation={0}
         sx={{
-          zIndex: (theme) => theme.zIndex.drawer + 1,
+          zIndex: (t) => t.zIndex.drawer + 1,
           bgcolor: 'background.paper',
           color: 'text.primary',
-          boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.1)',
+          borderBottom: '1px solid',
+          borderColor: 'divider',
         }}
       >
-        <Toolbar>
+        <Toolbar sx={{ gap: 1 }}>
           <IconButton
-            color="inherit"
             aria-label="open drawer"
             edge="start"
             onClick={toggleSidebar}
-            sx={{ mr: 2 }}
+            sx={{ mr: 0.5 }}
           >
             <MenuIcon />
           </IconButton>
-          <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1, fontWeight: 700, color: 'primary.main' }}>
+          <Typography
+            variant="h6"
+            noWrap
+            sx={{
+              fontWeight: 700,
+              color: 'primary.main',
+              display: { xs: 'none', sm: 'block' },
+              mr: 2,
+            }}
+          >
             CertifyPro
           </Typography>
-          
+          <Typography
+            variant="subtitle1"
+            noWrap
+            sx={{ flexGrow: 1, fontWeight: 600, color: 'text.secondary' }}
+          >
+            {pageTitle}
+          </Typography>
+
+          <Tooltip
+            title={`Theme: ${themeMode.charAt(0).toUpperCase() + themeMode.slice(1)}`}
+          >
+            <IconButton onClick={handleThemeMenu} aria-label="theme">
+              {themeIcon}
+            </IconButton>
+          </Tooltip>
+          <Menu
+            anchorEl={themeAnchor}
+            open={Boolean(themeAnchor)}
+            onClose={closeAll}
+            transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+            anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+          >
+            <MenuItem
+              selected={themeMode === 'light'}
+              onClick={() => {
+                setThemeMode('light');
+                closeAll();
+              }}
+            >
+              <ListItemIcon>
+                <LightMode fontSize="small" />
+              </ListItemIcon>
+              Light
+            </MenuItem>
+            <MenuItem
+              selected={themeMode === 'dark'}
+              onClick={() => {
+                setThemeMode('dark');
+                closeAll();
+              }}
+            >
+              <ListItemIcon>
+                <DarkMode fontSize="small" />
+              </ListItemIcon>
+              Dark
+            </MenuItem>
+            <MenuItem
+              selected={themeMode === 'system'}
+              onClick={() => {
+                setThemeMode('system');
+                closeAll();
+              }}
+            >
+              <ListItemIcon>
+                <SettingsBrightness fontSize="small" />
+              </ListItemIcon>
+              System
+            </MenuItem>
+          </Menu>
+
           {user ? (
-            <div>
-              <IconButton onClick={handleMenu} sx={{ p: 0 }}>
-                <Avatar alt={user.displayName || 'User'} src={user.photoURL || ''} />
-              </IconButton>
+            <>
+              <Tooltip title={user.displayName || 'Account'}>
+                <IconButton onClick={handleUserMenu} sx={{ p: 0, ml: 0.5 }}>
+                  <Avatar
+                    alt={user.displayName || 'User'}
+                    src={user.photoURL || ''}
+                    sx={{ width: 36, height: 36 }}
+                  />
+                </IconButton>
+              </Tooltip>
               <Menu
-                anchorEl={anchorEl}
-                open={Boolean(anchorEl)}
-                onClose={handleClose}
+                anchorEl={userAnchor}
+                open={Boolean(userAnchor)}
+                onClose={closeAll}
                 transformOrigin={{ horizontal: 'right', vertical: 'top' }}
                 anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
               >
-                <MenuItem onClick={() => { handleClose(); navigate('/profile'); }}>Profile</MenuItem>
-                <MenuItem onClick={handleLogout}>
-                  <ListItemIcon>
-                    <Logout fontSize="small" />
-                  </ListItemIcon>
-                  Logout
-                </MenuItem>
+                {renderUserMenuItems(closeAll)}
               </Menu>
-            </div>
+              <Menu
+                anchorEl={profileAnchor}
+                open={Boolean(profileAnchor)}
+                onClose={closeAll}
+                transformOrigin={{ horizontal: 'left', vertical: 'bottom' }}
+                anchorOrigin={{ horizontal: 'left', vertical: 'top' }}
+              >
+                {renderUserMenuItems(closeAll)}
+              </Menu>
+            </>
           ) : (
-            <IconButton color="inherit" onClick={() => navigate('/login')}>
-              <Login />
+            <IconButton onClick={() => navigate('/login')}>
+              <LoginIcon />
             </IconButton>
           )}
         </Toolbar>
       </AppBar>
 
       <Drawer
-        variant="persistent"
+        variant={isMdUp ? 'persistent' : 'temporary'}
         open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        ModalProps={{ keepMounted: true }}
         sx={{
-          width: sidebarOpen ? DRAWER_WIDTH : 0,
+          width: isMdUp && sidebarOpen ? DRAWER_WIDTH : 0,
           flexShrink: 0,
           transition: 'width 0.2s',
           '& .MuiDrawer-paper': {
@@ -110,60 +420,37 @@ export const AppLayout = ({ children }: { children?: React.ReactNode }) => {
             borderRight: '1px solid',
             borderColor: 'divider',
             bgcolor: 'background.paper',
+            backgroundImage: 'none',
           },
         }}
       >
-        <Toolbar />
-        <Box sx={{ overflow: 'auto', py: 2 }}>
-          <List>
-            {menuItems.map((item) => {
-              const selected = location.pathname.startsWith(item.path);
-              return (
-                <ListItem key={item.text} disablePadding>
-                  <ListItemButton 
-                    selected={selected}
-                    onClick={() => navigate(item.path)}
-                    sx={{
-                      mx: 1,
-                      borderRadius: 1,
-                      mb: 0.5,
-                      '&.Mui-selected': {
-                        bgcolor: 'primary.main',
-                        color: 'primary.contrastText',
-                        '& .MuiListItemIcon-root': {
-                          color: 'primary.contrastText',
-                        },
-                        '&:hover': {
-                          bgcolor: 'primary.dark',
-                        }
-                      }
-                    }}
-                  >
-                    <ListItemIcon sx={{ minWidth: 40, color: selected ? 'primary.contrastText' : 'text.secondary' }}>
-                      {item.icon}
-                    </ListItemIcon>
-                    <ListItemText 
-                      primary={<Typography sx={{ fontWeight: selected ? 600 : 500 }}>{item.text}</Typography>} 
-                    />
-                  </ListItemButton>
-                </ListItem>
-              );
-            })}
-          </List>
-        </Box>
+        {drawerContent}
       </Drawer>
 
       <Box
         component="main"
         sx={{
           flexGrow: 1,
-          p: 3,
-          width: `calc(100% - ${sidebarOpen ? DRAWER_WIDTH : 0}px)`,
+          p: { xs: 2, sm: 3 },
+          width: {
+            xs: '100%',
+            md: `calc(100% - ${sidebarOpen ? DRAWER_WIDTH : 0}px)`,
+          },
           transition: 'width 0.2s',
           mt: 8,
         }}
       >
-        {children || <Outlet />}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.15, ease: 'easeOut' }}
+          >
+            {children || <Outlet />}
+          </motion.div>
+        </AnimatePresence>
       </Box>
     </Box>
   );

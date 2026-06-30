@@ -16,6 +16,7 @@ import {
   Tab,
   Divider,
   Tooltip,
+  Skeleton,
 } from '@mui/material';
 import {
   Upload,
@@ -25,10 +26,11 @@ import {
   RestartAlt,
   Add,
 } from '@mui/icons-material';
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { z } from 'zod';
-import Editor from '@monaco-editor/react';
 import { db } from '../firebase/config';
+
+const Editor = lazy(() => import('@monaco-editor/react'));
 import { doc, writeBatch, collection } from 'firebase/firestore';
 import type { QuestionType } from '../types';
 import { SectionEditor } from '../components/admin/SectionEditor';
@@ -292,6 +294,7 @@ export const AdminDashboard = () => {
   const [cert, setCert] = useState<EditableCertification | null>(null);
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -359,40 +362,52 @@ export const AdminDashboard = () => {
     anchor.remove();
   };
 
-  const ingestJson = (text: string) => {
-    const parsed = JSON.parse(text);
-    const editable = toEditableCert(parsed);
-    setCert(editable);
-    setRawJson(text);
-    setParseError(null);
-    setActiveStep(1);
-    setExpandedSection(editable.sections[0]?.id ?? null);
-  };
+  const ingestJson = useCallback((text: string): Promise<void> => {
+    return new Promise((resolve, reject) => {
+      setProcessing(true);
+      setTimeout(() => {
+        try {
+          const parsed = JSON.parse(text);
+          const editable = toEditableCert(parsed);
+          setCert(editable);
+          setRawJson(text);
+          setParseError(null);
+          setActiveStep(1);
+          setExpandedSection(editable.sections[0]?.id ?? null);
+          resolve();
+        } catch (err) {
+          reject(err);
+        } finally {
+          setProcessing(false);
+        }
+      }, 0);
+    });
+  }, []);
 
-  const handleParsePasted = () => {
+  const handleParsePasted = useCallback(async () => {
     if (!rawJson.trim()) {
       setParseError('Paste or upload JSON first.');
       return;
     }
     try {
-      ingestJson(rawJson);
+      await ingestJson(rawJson);
     } catch (err: any) {
       setParseError(err?.message ?? 'Invalid JSON');
     }
-  };
+  }, [rawJson, ingestJson]);
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
       const text = await file.text();
-      ingestJson(text);
+      await ingestJson(text);
     } catch (err: any) {
       setParseError(err?.message ?? 'Failed to read file');
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
-  };
+  }, [ingestJson]);
 
   const handleDiscard = () => {
     setCert(null);
@@ -483,18 +498,21 @@ export const AdminDashboard = () => {
     setCert({ ...cert, [key]: value });
   };
 
-  const updateSection = (idx: number, next: EditableSection) => {
-    if (!cert) return;
-    const sections = [...cert.sections];
-    sections[idx] = next;
-    setCert({ ...cert, sections });
-  };
+  const updateSection = useCallback((idx: number, next: EditableSection) => {
+    setCert((prev) => {
+      if (!prev) return prev;
+      const sections = [...prev.sections];
+      sections[idx] = next;
+      return { ...prev, sections };
+    });
+  }, []);
 
-  const deleteSection = (idx: number) => {
-    if (!cert) return;
-    const sections = cert.sections.filter((_, i) => i !== idx);
-    setCert({ ...cert, sections });
-  };
+  const deleteSection = useCallback((idx: number) => {
+    setCert((prev) => {
+      if (!prev) return prev;
+      return { ...prev, sections: prev.sections.filter((_, i) => i !== idx) };
+    });
+  }, []);
 
   const addSection = () => {
     if (!cert) return;
@@ -571,28 +589,30 @@ export const AdminDashboard = () => {
                   mb: 2,
                 }}
               >
-                <Editor
-                  height="380px"
-                  defaultLanguage="json"
-                  value={rawJson}
-                  onChange={(value) => setRawJson(value ?? '')}
-                  options={{
-                    minimap: { enabled: false },
-                    fontSize: 13,
-                    scrollBeyondLastLine: false,
-                    tabSize: 2,
-                    automaticLayout: true,
-                  }}
-                />
+                <Suspense fallback={<Skeleton variant="rectangular" height={380} />}>
+                  <Editor
+                    height="380px"
+                    defaultLanguage="json"
+                    value={rawJson}
+                    onChange={(value) => setRawJson(value ?? '')}
+                    options={{
+                      minimap: { enabled: false },
+                      fontSize: 13,
+                      scrollBeyondLastLine: false,
+                      tabSize: 2,
+                      automaticLayout: true,
+                    }}
+                  />
+                </Suspense>
               </Box>
-              <Stack direction="row" spacing={2}>
+              <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
                 <Button
                   variant="contained"
-                  startIcon={<CheckCircle />}
+                  startIcon={processing ? <CircularProgress size={18} color="inherit" /> : <CheckCircle />}
                   onClick={handleParsePasted}
-                  disabled={!rawJson.trim()}
+                  disabled={!rawJson.trim() || processing}
                 >
-                  Parse &amp; preview
+                  {processing ? 'Processing…' : 'Parse & preview'}
                 </Button>
                 <Button
                   variant="text"

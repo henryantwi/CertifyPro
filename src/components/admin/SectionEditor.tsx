@@ -12,6 +12,7 @@ import {
   Tooltip,
 } from '@mui/material';
 import { ExpandMore, Delete, Add, CheckCircle } from '@mui/icons-material';
+import { memo, useCallback } from 'react';
 import { QuestionEditor } from './QuestionEditor';
 import type { EditableSection, EditableQuestion, QuestionValidation } from './types';
 
@@ -33,7 +34,7 @@ const makeBlankQuestion = (): EditableQuestion => ({
   explanation: '',
 });
 
-export const SectionEditor = ({
+const SectionEditorInner = ({
   section,
   validations,
   onChange,
@@ -41,28 +42,28 @@ export const SectionEditor = ({
   expanded,
   onToggle,
 }: SectionEditorProps) => {
-  const updateField = <K extends keyof EditableSection>(key: K, value: EditableSection[K]) => {
+  const updateField = useCallback(<K extends keyof EditableSection>(key: K, value: EditableSection[K]) => {
     onChange({ ...section, [key]: value });
-  };
+  }, [onChange, section]);
 
-  const updateQuestion = (idx: number, next: EditableQuestion) => {
+  const updateQuestion = useCallback((idx: number, next: EditableQuestion) => {
     const list = [...section.questions];
     list[idx] = next;
     onChange({ ...section, questions: list });
-  };
+  }, [onChange, section]);
 
-  const deleteQuestion = (idx: number) => {
+  const deleteQuestion = useCallback((idx: number) => {
     onChange({ ...section, questions: section.questions.filter((_, i) => i !== idx) });
-  };
+  }, [onChange, section]);
 
-  const addQuestion = () => {
+  const addQuestion = useCallback(() => {
     onChange({ ...section, questions: [...section.questions, makeBlankQuestion()] });
-  };
+  }, [onChange, section]);
 
   const invalidCount = section.questions.filter((q) => !validations[q.id]?.valid).length;
 
   return (
-    <Accordion expanded={expanded} onChange={onToggle} disableGutters sx={{ mb: 1 }}>
+    <Accordion expanded={expanded} onChange={onToggle} disableGutters sx={{ mb: 1 }} slotProps={{ transition: { unmountOnExit: true } }}>
       <AccordionSummary expandIcon={<ExpandMore />}>
         <Stack
           direction="row"
@@ -143,3 +144,5 @@ export const SectionEditor = ({
     </Accordion>
   );
 };
+
+export const SectionEditor = memo(SectionEditorInner);
