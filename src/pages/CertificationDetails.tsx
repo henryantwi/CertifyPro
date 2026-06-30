@@ -1,4 +1,4 @@
-import { Box, Typography, Button, Paper, CircularProgress, Stack, Divider, List, ListItem, ListItemText, ListItemIcon } from '@mui/material';
+import { Box, Typography, Button, Paper, Stack, Divider, List, ListItem, ListItemText, ListItemIcon, Skeleton, Alert } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -10,8 +10,9 @@ export const CertificationDetails = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  const { data: cert, isLoading: certLoading } = useQuery({
+  const { data: cert, isLoading: certLoading, error: certError } = useQuery({
     queryKey: ['certification', id],
+    retry: false,
     queryFn: async () => {
       if (!id) return null;
       if (id === 'demo') {
@@ -20,25 +21,25 @@ export const CertificationDetails = () => {
           provider: 'AWS',
           title: 'AWS Certified Solutions Architect - Associate (Demo)',
           description: 'Validate your expertise in designing distributed systems on AWS. This is a demo certification.',
-          sections: [],
           imageUrl: '',
-          isPublished: true
+          isPublished: true,
         } as Certification;
       }
       const docRef = doc(db, 'certifications', id);
       const docSnap = await getDoc(docRef);
-      return docSnap.exists() ? { id: docSnap.id, ...docSnap.data() } as Certification : null;
-    }
+      return docSnap.exists() ? ({ id: docSnap.id, ...docSnap.data() } as Certification) : null;
+    },
   });
 
   const { data: sections, isLoading: sectionsLoading } = useQuery({
     queryKey: ['sections', id],
+    retry: false,
     queryFn: async () => {
       if (!id) return [];
       if (id === 'demo') {
         return [
           { id: 'sec1', certificationId: 'demo', title: 'Design Secure Architectures', order: 1 },
-          { id: 'sec2', certificationId: 'demo', title: 'Design Resilient Architectures', order: 2 }
+          { id: 'sec2', certificationId: 'demo', title: 'Design Resilient Architectures', order: 2 },
         ] as Section[];
       }
       const q = query(collection(db, 'sections'), where('certificationId', '==', id));
@@ -46,11 +47,48 @@ export const CertificationDetails = () => {
       const docs = querySnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Section));
       docs.sort((a, b) => a.order - b.order);
       return docs;
-    }
+    },
   });
 
-  if (certLoading || sectionsLoading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}><CircularProgress /></Box>;
-  if (!cert) return <Typography color="error">Certification not found.</Typography>;
+  if (certLoading) {
+    return (
+      <Box>
+        <Paper sx={{ p: 4, mb: 4, bgcolor: 'primary.main' }}>
+          <Skeleton variant="text" width={80} height={20} sx={{ bgcolor: 'rgba(255,255,255,0.2)' }} />
+          <Skeleton variant="text" width="60%" height={48} sx={{ bgcolor: 'rgba(255,255,255,0.2)', mt: 1 }} />
+          <Skeleton variant="text" width="80%" height={24} sx={{ bgcolor: 'rgba(255,255,255,0.2)' }} />
+          <Stack direction="row" spacing={2} sx={{ mt: 3 }}>
+            <Skeleton variant="rounded" width={160} height={42} sx={{ bgcolor: 'rgba(255,255,255,0.2)' }} />
+            <Skeleton variant="rounded" width={160} height={42} sx={{ bgcolor: 'rgba(255,255,255,0.2)' }} />
+          </Stack>
+        </Paper>
+        <Skeleton variant="text" width={200} height={32} sx={{ mb: 2 }} />
+        <Paper>
+          {[0, 1, 2].map(i => (
+            <Box key={i} sx={{ p: 2 }}>
+              <Skeleton variant="text" width="50%" height={24} />
+              <Skeleton variant="text" width={80} height={18} />
+            </Box>
+          ))}
+        </Paper>
+      </Box>
+    );
+  }
+
+  if (certError || !cert) {
+    return (
+      <Alert
+        severity="warning"
+        action={
+          <Button color="inherit" size="small" onClick={() => navigate('/catalog')}>
+            Back to Catalog
+          </Button>
+        }
+      >
+        Certification not found or failed to load.
+      </Alert>
+    );
+  }
 
   return (
     <Box>
@@ -82,29 +120,43 @@ export const CertificationDetails = () => {
         </Stack>
       </Paper>
 
-      <Typography variant="h5" fontWeight="bold" gutterBottom>Curriculum Domains</Typography>
+      <Typography variant="h5" sx={{ fontWeight: 'bold', mb: 2 }}>Curriculum Domains</Typography>
       <Paper sx={{ mb: 4 }}>
-        <List>
-          {sections?.map((section, index) => (
-            <Box key={section.id}>
+        {sectionsLoading ? (
+          <Box>
+            {[0, 1, 2].map(i => (
+              <Box key={i} sx={{ display: 'flex', alignItems: 'center', p: 2, gap: 2 }}>
+                <Skeleton variant="circular" width={24} height={24} />
+                <Box sx={{ flexGrow: 1 }}>
+                  <Skeleton variant="text" width="40%" height={20} />
+                  <Skeleton variant="text" width={70} height={16} />
+                </Box>
+              </Box>
+            ))}
+          </Box>
+        ) : (
+          <List>
+            {sections?.map((section, index) => (
+              <Box key={section.id}>
+                <ListItem>
+                  <ListItemIcon>
+                    <CheckCircle color="primary" />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={<Typography sx={{ fontWeight: 500 }}>{section.title}</Typography>}
+                    secondary={`Domain ${section.order}`}
+                  />
+                </ListItem>
+                {index < (sections.length - 1) && <Divider />}
+              </Box>
+            ))}
+            {sections?.length === 0 && (
               <ListItem>
-                <ListItemIcon>
-                  <CheckCircle color="primary" />
-                </ListItemIcon>
-                <ListItemText 
-                  primary={<Typography sx={{ fontWeight: 500 }}>{section.title}</Typography>} 
-                  secondary={`Domain ${section.order}`}
-                />
+                <ListItemText primary="No sections found for this certification." />
               </ListItem>
-              {index < (sections.length - 1) && <Divider />}
-            </Box>
-          ))}
-          {sections?.length === 0 && (
-            <ListItem>
-              <ListItemText primary="No sections found for this certification." />
-            </ListItem>
-          )}
-        </List>
+            )}
+          </List>
+        )}
       </Paper>
     </Box>
   );
