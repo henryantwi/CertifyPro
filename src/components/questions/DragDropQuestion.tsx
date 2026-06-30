@@ -9,8 +9,8 @@
  */
 import { useEffect, useState } from 'react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
-import { Box, Typography, Chip } from '@mui/material';
-import { DragIndicator, CheckCircle, Cancel } from '@mui/icons-material';
+import { Box, Typography, Chip, Button, Stack } from '@mui/material';
+import { DragIndicator, CheckCircle, Cancel, SwapVert, Restore } from '@mui/icons-material';
 
 interface Props {
   options: string[];
@@ -36,12 +36,11 @@ export const DragDropQuestion = ({
   onChange,
   disabled,
 }: Props) => {
-  // initialise with userAnswer if it exists, otherwise shuffle the options
+  const [initialShuffled] = useState<string[]>(() => shuffle(options));
   const [items, setItems] = useState<string[]>(() =>
-    userAnswer && userAnswer.length > 0 ? userAnswer : shuffle(options),
+    userAnswer && userAnswer.length > 0 ? userAnswer : initialShuffled,
   );
 
-  // keep in sync when disabled review mode replays the stored answer
   useEffect(() => {
     if (userAnswer && userAnswer.length > 0) {
       setItems(userAnswer);
@@ -57,17 +56,41 @@ export const DragDropQuestion = ({
     onChange(reordered);
   };
 
+  const handleReset = () => {
+    setItems(initialShuffled);
+    onChange(initialShuffled);
+  };
+
   const isReviewMode = disabled && userAnswer && userAnswer.length > 0;
 
   return (
     <Box>
+      {/* Instructions */}
       {!disabled && (
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Drag the items into the correct order by grabbing the{' '}
-          <DragIndicator sx={{ fontSize: 14, verticalAlign: 'middle' }} /> handle.
-        </Typography>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            mb: 1.5,
+          }}
+        >
+          <Typography variant="body2" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <SwapVert sx={{ fontSize: 18 }} />
+            Drag items to reorder them inside the box below.
+          </Typography>
+          <Button
+            size="small"
+            startIcon={<Restore />}
+            onClick={handleReset}
+            sx={{ textTransform: 'none' }}
+          >
+            Reset
+          </Button>
+        </Box>
       )}
 
+      {/* The drop zone box */}
       <DragDropContext onDragEnd={handleDragEnd}>
         <Droppable droppableId="drag-drop-list">
           {(provided, snapshot) => (
@@ -75,103 +98,173 @@ export const DragDropQuestion = ({
               ref={provided.innerRef}
               {...provided.droppableProps}
               sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1,
-                p: 1,
+                position: 'relative',
                 borderRadius: 2,
-                bgcolor: snapshot.isDraggingOver ? 'primary.50' : 'transparent',
-                transition: 'background-color 0.15s ease',
-                minHeight: 48,
+                border: '2px dashed',
+                borderColor: snapshot.isDraggingOver
+                  ? 'primary.main'
+                  : disabled
+                  ? 'divider'
+                  : 'primary.light',
+                bgcolor: snapshot.isDraggingOver
+                  ? 'primary.50'
+                  : disabled
+                  ? 'transparent'
+                  : 'grey.50',
+                p: { xs: 1.5, sm: 2 },
+                transition: 'border-color 0.2s, background-color 0.2s',
+                minHeight: 120,
               }}
             >
-              {items.map((item, index) => {
-                const isCorrectPos =
-                  isReviewMode && correctAnswer[index] === item;
-                const isWrongPos =
-                  isReviewMode && correctAnswer[index] !== item;
-
-                return (
-                  <Draggable
-                    key={item}
-                    draggableId={item}
-                    index={index}
-                    isDragDisabled={!!disabled}
+              {/* Box label */}
+              {!disabled && (
+                <Box
+                  sx={{
+                    position: 'absolute',
+                    top: -10,
+                    left: 16,
+                    px: 1,
+                    bgcolor: 'background.default',
+                  }}
+                >
+                  <Typography
+                    variant="caption"
+                    sx={{
+                      fontWeight: 'bold',
+                      color: snapshot.isDraggingOver ? 'primary.main' : 'text.secondary',
+                      letterSpacing: 0.5,
+                      textTransform: 'uppercase',
+                    }}
                   >
-                    {(prov, snap) => (
-                      <Box
-                        ref={prov.innerRef}
-                        {...prov.draggableProps}
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 1.5,
-                          p: 1.5,
-                          borderRadius: 1.5,
-                          border: '1px solid',
-                          borderColor: isCorrectPos
-                            ? 'success.main'
-                            : isWrongPos
-                            ? 'error.main'
-                            : snap.isDragging
-                            ? 'primary.main'
-                            : 'divider',
-                          bgcolor: isCorrectPos
-                            ? 'success.50'
-                            : isWrongPos
-                            ? 'error.50'
-                            : snap.isDragging
-                            ? 'primary.50'
-                            : 'background.paper',
-                          boxShadow: snap.isDragging
-                            ? '0 4px 12px rgba(0,0,0,0.15)'
-                            : 'none',
-                          transition: 'border-color 0.15s, background-color 0.15s',
-                          cursor: disabled ? 'default' : 'grab',
-                          userSelect: 'none',
-                        }}
-                      >
-                        {/* Drag handle */}
+                    Your Answer Order
+                  </Typography>
+                </Box>
+              )}
+
+              {/* Stacked draggable items separated by drop-line dividers */}
+              <Stack spacing={1}>
+                {items.map((item, index) => {
+                  const isCorrectPos = isReviewMode && correctAnswer[index] === item;
+                  const isWrongPos = isReviewMode && correctAnswer[index] !== item;
+
+                  return (
+                    <Draggable
+                      key={item}
+                      draggableId={item}
+                      index={index}
+                      isDragDisabled={!!disabled}
+                    >
+                      {(prov, snap) => (
                         <Box
-                          {...prov.dragHandleProps}
+                          ref={prov.innerRef}
+                          {...prov.draggableProps}
                           sx={{
                             display: 'flex',
                             alignItems: 'center',
-                            color: disabled ? 'transparent' : 'text.disabled',
-                            cursor: disabled ? 'default' : 'grab',
-                            flexShrink: 0,
+                            gap: 1.5,
+                            p: 1.5,
+                            borderRadius: 1.5,
+                            border: '1px solid',
+                            borderColor: isCorrectPos
+                              ? 'success.main'
+                              : isWrongPos
+                              ? 'error.main'
+                              : snap.isDragging
+                              ? 'primary.main'
+                              : 'divider',
+                            bgcolor: isCorrectPos
+                              ? 'success.50'
+                              : isWrongPos
+                              ? 'error.50'
+                              : 'background.paper',
+                            boxShadow: snap.isDragging
+                              ? '0 8px 20px rgba(37, 99, 235, 0.25)'
+                              : '0 1px 2px rgba(0,0,0,0.04)',
+                            transform: snap.isDragging ? 'scale(1.01)' : 'none',
+                            transition:
+                              'border-color 0.15s, background-color 0.15s, box-shadow 0.15s, transform 0.1s',
+                            userSelect: 'none',
                           }}
                         >
-                          <DragIndicator fontSize="small" />
+                          {/* Drag handle */}
+                          <Box
+                            {...prov.dragHandleProps}
+                            sx={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              width: 28,
+                              height: 28,
+                              borderRadius: 1,
+                              color: disabled ? 'transparent' : 'text.secondary',
+                              cursor: disabled ? 'default' : 'grab',
+                              flexShrink: 0,
+                              '&:hover': {
+                                bgcolor: disabled ? 'transparent' : 'action.hover',
+                              },
+                              '&:active': {
+                                cursor: disabled ? 'default' : 'grabbing',
+                              },
+                            }}
+                          >
+                            <DragIndicator fontSize="small" />
+                          </Box>
+
+                          {/* Position badge */}
+                          <Chip
+                            label={index + 1}
+                            size="small"
+                            color={
+                              isCorrectPos
+                                ? 'success'
+                                : isWrongPos
+                                ? 'error'
+                                : 'primary'
+                            }
+                            variant={isReviewMode ? 'filled' : 'outlined'}
+                            sx={{
+                              minWidth: 32,
+                              fontWeight: 'bold',
+                              flexShrink: 0,
+                            }}
+                          />
+
+                          {/* Item text */}
+                          <Typography variant="body2" sx={{ flexGrow: 1 }}>
+                            {item}
+                          </Typography>
+
+                          {/* Review indicator */}
+                          {isReviewMode &&
+                            (isCorrectPos ? (
+                              <CheckCircle
+                                fontSize="small"
+                                sx={{ color: 'success.main', flexShrink: 0 }}
+                              />
+                            ) : (
+                              <Cancel
+                                fontSize="small"
+                                sx={{ color: 'error.main', flexShrink: 0 }}
+                              />
+                            ))}
                         </Box>
+                      )}
+                    </Draggable>
+                  );
+                })}
+                {provided.placeholder}
+              </Stack>
 
-                        {/* Position badge */}
-                        <Chip
-                          label={index + 1}
-                          size="small"
-                          variant="outlined"
-                          sx={{ minWidth: 32, fontWeight: 'bold', flexShrink: 0 }}
-                        />
-
-                        {/* Item text */}
-                        <Typography variant="body2" sx={{ flexGrow: 1 }}>
-                          {item}
-                        </Typography>
-
-                        {/* Review indicator */}
-                        {isReviewMode && (
-                          isCorrectPos ? (
-                            <CheckCircle fontSize="small" sx={{ color: 'success.main', flexShrink: 0 }} />
-                          ) : (
-                            <Cancel fontSize="small" sx={{ color: 'error.main', flexShrink: 0 }} />
-                          )
-                        )}
-                      </Box>
-                    )}
-                  </Draggable>
-                );
-              })}
-              {provided.placeholder}
+              {/* Empty-zone hint */}
+              {items.length === 0 && (
+                <Typography
+                  variant="body2"
+                  color="text.disabled"
+                  sx={{ textAlign: 'center', py: 4 }}
+                >
+                  Drop items here
+                </Typography>
+              )}
             </Box>
           )}
         </Droppable>
@@ -189,15 +282,17 @@ export const DragDropQuestion = ({
             borderColor: 'divider',
           }}
         >
-          <Typography variant="caption" sx={{ fontWeight: 'bold', display: 'block', mb: 0.5 }}>
+          <Typography variant="caption" sx={{ fontWeight: 'bold', display: 'block', mb: 1 }}>
             Correct order:
           </Typography>
-          {correctAnswer.map((item, i) => (
-            <Typography key={i} variant="body2" sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.25 }}>
-              <Chip label={i + 1} size="small" sx={{ minWidth: 28 }} />
-              {item}
-            </Typography>
-          ))}
+          <Stack spacing={0.5}>
+            {correctAnswer.map((item, i) => (
+              <Box key={i} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Chip label={i + 1} size="small" color="success" sx={{ minWidth: 28 }} />
+                <Typography variant="body2">{item}</Typography>
+              </Box>
+            ))}
+          </Stack>
         </Box>
       )}
     </Box>
