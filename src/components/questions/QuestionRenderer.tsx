@@ -1,6 +1,7 @@
 import { Box, Typography, Radio, RadioGroup, FormControlLabel, FormControl, Checkbox, FormGroup } from '@mui/material';
 import { Question } from '../../types';
 import Markdown from 'react-markdown';
+import { DragDropQuestion } from './DragDropQuestion';
 
 interface Props {
   question: Question;
@@ -75,6 +76,17 @@ export const QuestionRenderer = ({ question, userAnswer, onChange, disabled }: P
               ))}
             </FormGroup>
           </FormControl>
+        );
+
+      case 'drag-drop':
+        return (
+          <DragDropQuestion
+            options={Array.isArray(question.options) ? question.options : []}
+            correctAnswer={Array.isArray(question.correctAnswer) ? question.correctAnswer : []}
+            userAnswer={Array.isArray(userAnswer) ? userAnswer : undefined}
+            onChange={onChange}
+            disabled={disabled}
+          />
         );
 
       default:

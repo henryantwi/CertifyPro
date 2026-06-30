@@ -8,6 +8,7 @@ import { useParams, useNavigate } from 'react-router';
 import { ChevronLeft, ChevronRight, Flag, Close, ArrowBack, AccessTime, BookmarkBorder, Bookmark } from '@mui/icons-material';
 import { useBookmarks } from '../hooks/useBookmarks';
 import { ResultsReview } from '../components/results/ResultsReview';
+import { calculateScore } from '../lib/scoring';
 import { QuestionRenderer } from '../components/questions/QuestionRenderer';
 import { useAuth } from '../firebase/auth';
 import Confetti from 'react-confetti';
@@ -66,21 +67,7 @@ export const ExamSession = () => {
   };
 
   const handleFinishExam = async () => {
-    let calculatedScore = 0;
-    questions.forEach(q => {
-      const currentAnswer = answers[q.id];
-      if (q.type === 'single-choice' || q.type === 'true-false') {
-        if (currentAnswer === q.correctAnswer) calculatedScore++;
-      } else if (q.type === 'multiple-choice') {
-        const correctArr = Array.isArray(q.correctAnswer) ? q.correctAnswer : [];
-        const answerArr = Array.isArray(currentAnswer) ? currentAnswer : [];
-        if (correctArr.length === answerArr.length && correctArr.every(val => answerArr.includes(val))) {
-          calculatedScore++;
-        }
-      }
-    });
-
-    const finalScore = Math.round((calculatedScore / questions.length) * 100);
+    const finalScore = calculateScore(questions, answers);
     setScore(finalScore);
     setPhase('results');
 

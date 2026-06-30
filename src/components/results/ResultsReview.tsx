@@ -3,6 +3,7 @@ import { CheckCircle, Cancel, HelpOutlined, Bookmark, BookmarkBorder } from '@mu
 import { Question } from '../../types';
 import { QuestionRenderer } from '../questions/QuestionRenderer';
 import { useBookmarks } from '../../hooks/useBookmarks';
+import { isAnswerCorrect, isAnswered } from '../../lib/scoring';
 
 interface Props {
   questions: Question[];
@@ -14,26 +15,6 @@ interface Props {
   onGoToCatalog: () => void;
 }
 
-function isAnswerCorrect(q: Question, userAnswer: any): boolean {
-  if (q.type === 'single-choice' || q.type === 'true-false') {
-    return userAnswer === q.correctAnswer;
-  }
-  if (q.type === 'multiple-choice') {
-    const correctArr = Array.isArray(q.correctAnswer) ? q.correctAnswer : [];
-    const answerArr = Array.isArray(userAnswer) ? userAnswer : [];
-    return (
-      correctArr.length === answerArr.length &&
-      correctArr.every((val: any) => answerArr.includes(val))
-    );
-  }
-  return false;
-}
-
-function isAnswered(q: Question, userAnswer: any): boolean {
-  if (userAnswer === undefined || userAnswer === null) return false;
-  if (Array.isArray(userAnswer)) return userAnswer.length > 0;
-  return userAnswer !== '';
-}
 
 export const ResultsReview = ({
   questions,

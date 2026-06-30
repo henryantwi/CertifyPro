@@ -56,10 +56,38 @@ const exampleTemplate = {
         {
           id: "q-1",
           type: "single-choice",
-          content: "A company needs to store its data in Amazon S3...",
-          options: ["S3 Standard", "S3 Intelligent-Tiering", "S3 Glacier", "S3 One Zone-IA"],
-          correctAnswer: "S3 Standard",
-          explanation: "S3 Standard is designed for frequently accessed data..."
+          content: "A company needs to store its data in Amazon S3. The data is rarely accessed but must be retrieved immediately when needed. Which storage class is most cost-effective?",
+          options: ["S3 Standard", "S3 Intelligent-Tiering", "S3 Standard-IA", "S3 Glacier Flexible Retrieval"],
+          correctAnswer: "S3 Standard-IA",
+          explanation: "S3 Standard-IA (Infrequent Access) is designed for data that is accessed less frequently but requires rapid access when needed. It offers lower storage costs than S3 Standard."
+        },
+        {
+          id: "q-2",
+          type: "multiple-choice",
+          content: "Which of the following are AWS managed database services? (Select TWO)",
+          options: ["Amazon RDS", "Amazon EC2", "Amazon DynamoDB", "AWS Lambda", "Amazon EMR"],
+          correctAnswer: ["Amazon RDS", "Amazon DynamoDB"],
+          explanation: "Amazon RDS is a managed relational database service and Amazon DynamoDB is a managed NoSQL database service. EC2, Lambda, and EMR are compute services."
+        },
+        {
+          id: "q-3",
+          type: "drag-drop",
+          content: "Arrange the following steps in the correct order for setting up a highly available web application on AWS.",
+          options: [
+            "Create an Application Load Balancer",
+            "Launch EC2 instances in multiple Availability Zones",
+            "Set up Route 53 health checks and DNS failover",
+            "Configure Auto Scaling group with health checks",
+            "Register EC2 instances as targets in the Load Balancer"
+          ],
+          correctAnswer: [
+            "Launch EC2 instances in multiple Availability Zones",
+            "Create an Application Load Balancer",
+            "Register EC2 instances as targets in the Load Balancer",
+            "Configure Auto Scaling group with health checks",
+            "Set up Route 53 health checks and DNS failover"
+          ],
+          explanation: "The correct sequence is: (1) launch instances across AZs for redundancy, (2) create the ALB to distribute traffic, (3) register instances as targets, (4) add Auto Scaling for elasticity, and (5) configure Route 53 for DNS-level failover."
         }
       ]
     }

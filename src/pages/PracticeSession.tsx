@@ -12,6 +12,7 @@ import Markdown from 'react-markdown';
 import Confetti from 'react-confetti';
 import { useBookmarks } from '../hooks/useBookmarks';
 import { ResultsReview } from '../components/results/ResultsReview';
+import { calculateScore } from '../lib/scoring';
 
 export const PracticeSession = () => {
   const { id } = useParams<{ id: string }>();
@@ -59,6 +60,27 @@ export const PracticeSession = () => {
             correctAnswer: 'Use an IAM role attached to the EC2 instance',
             explanation: 'IAM roles are the recommended way to grant permissions to EC2 instances. They provide temporary security credentials and eliminate the need to manage long-term credentials on instances.',
             certificationId: 'demo'
+          },
+          {
+            id: 'q4',
+            type: 'drag-drop',
+            content: 'Arrange the following steps in the correct order for setting up a highly available web application on AWS.',
+            options: [
+              'Launch EC2 instances in multiple Availability Zones',
+              'Create an Application Load Balancer',
+              'Configure Auto Scaling group with health checks',
+              'Register EC2 instances as targets in the Load Balancer',
+              'Set up Route 53 health checks and DNS failover',
+            ],
+            correctAnswer: [
+              'Launch EC2 instances in multiple Availability Zones',
+              'Create an Application Load Balancer',
+              'Register EC2 instances as targets in the Load Balancer',
+              'Configure Auto Scaling group with health checks',
+              'Set up Route 53 health checks and DNS failover',
+            ],
+            explanation: 'The correct sequence is: (1) launch instances across AZs for redundancy, (2) create the ALB to distribute traffic, (3) register instances as targets, (4) add Auto Scaling for elasticity and health checks, and (5) configure Route 53 for DNS-level failover.',
+            certificationId: 'demo'
           }
         ] as Question[];
       }
@@ -98,20 +120,7 @@ export const PracticeSession = () => {
   };
 
   const handleFinish = () => {
-    let calculatedScore = 0;
-    questions?.forEach(q => {
-      const currentAnswer = answers[q.id];
-      if (q.type === 'single-choice' || q.type === 'true-false') {
-        if (currentAnswer === q.correctAnswer) calculatedScore++;
-      } else if (q.type === 'multiple-choice') {
-        const correctArr = Array.isArray(q.correctAnswer) ? q.correctAnswer : [];
-        const answerArr = Array.isArray(currentAnswer) ? currentAnswer : [];
-        if (correctArr.length === answerArr.length && correctArr.every(val => answerArr.includes(val))) {
-          calculatedScore++;
-        }
-      }
-    });
-    const finalScore = Math.round((calculatedScore / (questions?.length || 1)) * 100);
+    const finalScore = calculateScore(questions, answers);
     setScore(finalScore);
     setShowResults(true);
   };
