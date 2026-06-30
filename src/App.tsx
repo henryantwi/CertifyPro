@@ -18,7 +18,16 @@ import { PracticeSession } from './pages/PracticeSession';
 import { ExamSession } from './pages/ExamSession';
 import { Dashboard } from './pages/Dashboard';
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5,
+      gcTime: 1000 * 60 * 10,
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 const ProtectedRoute = ({ children, requireAdmin = false }: { children: React.ReactElement, requireAdmin?: boolean }) => {
   const { user, loading, isAdmin } = useAuth();
