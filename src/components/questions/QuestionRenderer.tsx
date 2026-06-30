@@ -1,0 +1,102 @@
+import { Box, Typography, Radio, RadioGroup, FormControlLabel, FormControl, Checkbox, FormGroup } from '@mui/material';
+import { Question } from '../../types';
+import Markdown from 'react-markdown';
+
+interface Props {
+  question: Question;
+  userAnswer: any;
+  onChange: (answer: any) => void;
+  disabled?: boolean;
+}
+
+export const QuestionRenderer = ({ question, userAnswer, onChange, disabled }: Props) => {
+  const renderContent = () => {
+    switch (question.type) {
+      case 'single-choice':
+      case 'true-false':
+        return (
+          <FormControl component="fieldset" disabled={disabled}>
+            <RadioGroup
+              value={userAnswer || ''}
+              onChange={(e) => onChange(e.target.value)}
+            >
+              {(question.options || []).map((opt: string, i: number) => (
+                <FormControlLabel
+                  key={i}
+                  value={opt}
+                  control={<Radio />}
+                  label={opt}
+                  sx={{ 
+                    mb: 1, 
+                    p: 1, 
+                    border: '1px solid',
+                    borderColor: userAnswer === opt ? 'primary.main' : 'divider',
+                    borderRadius: 1,
+                    bgcolor: userAnswer === opt ? 'primary.50' : 'transparent',
+                  }}
+                />
+              ))}
+            </RadioGroup>
+          </FormControl>
+        );
+      
+      case 'multiple-choice':
+        const selectedOptions = Array.isArray(userAnswer) ? userAnswer : [];
+        const handleCheckboxChange = (opt: string) => {
+          if (selectedOptions.includes(opt)) {
+            onChange(selectedOptions.filter(o => o !== opt));
+          } else {
+            onChange([...selectedOptions, opt]);
+          }
+        };
+
+        return (
+          <FormControl component="fieldset" disabled={disabled}>
+            <FormGroup>
+              {(question.options || []).map((opt: string, i: number) => (
+                <FormControlLabel
+                  key={i}
+                  control={
+                    <Checkbox
+                      checked={selectedOptions.includes(opt)}
+                      onChange={() => handleCheckboxChange(opt)}
+                    />
+                  }
+                  label={opt}
+                  sx={{ 
+                    mb: 1, 
+                    p: 1, 
+                    border: '1px solid',
+                    borderColor: selectedOptions.includes(opt) ? 'primary.main' : 'divider',
+                    borderRadius: 1,
+                    bgcolor: selectedOptions.includes(opt) ? 'primary.50' : 'transparent',
+                  }}
+                />
+              ))}
+            </FormGroup>
+          </FormControl>
+        );
+
+      default:
+        return (
+          <Typography color="warning.main">
+            Question type '{question.type}' rendering is not fully implemented yet in this preview.
+          </Typography>
+        );
+    }
+  };
+
+  return (
+    <Box>
+      <Box className="markdown-body" sx={{ mb: 4, typography: 'body1', fontSize: '1.1rem' }}>
+        <Markdown>{question.content}</Markdown>
+      </Box>
+      {question.imageUrl && (
+        <Box sx={{ mb: 4, maxWidth: '100%', overflow: 'hidden', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+          <img src={question.imageUrl} alt="Question Diagram" style={{ width: '100%', height: 'auto', display: 'block' }} />
+        </Box>
+      )}
+      {renderContent()}
+    </Box>
+  );
+};

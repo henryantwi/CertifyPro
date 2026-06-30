@@ -1,0 +1,60 @@
+{
+  "collections": [
+    {
+      "name": "users",
+      "description": "User profiles",
+      "fields": [
+        { "name": "email", "type": "string" },
+        { "name": "displayName", "type": "string" },
+        { "name": "createdAt", "type": "timestamp" }
+      ]
+    },
+    {
+      "name": "certifications",
+      "description": "Certification metadata",
+      "fields": [
+        { "name": "provider", "type": "string" },
+        { "name": "title", "type": "string" },
+        { "name": "description", "type": "string" }
+      ]
+    },
+    {
+      "name": "sections",
+      "description": "Sections within a certification",
+      "fields": [
+        { "name": "certificationId", "type": "string" },
+        { "name": "title", "type": "string" },
+        { "name": "order", "type": "number" }
+      ]
+    },
+    {
+      "name": "questions",
+      "description": "Questions in sections",
+      "fields": [
+        { "name": "certificationId", "type": "string" },
+        { "name": "sectionId", "type": "string" },
+        { "name": "type", "type": "string" },
+        { "name": "content", "type": "string" }
+      ]
+    },
+    {
+      "name": "attempts",
+      "description": "User practice/exam attempts",
+      "fields": [
+        { "name": "userId", "type": "string" },
+        { "name": "certificationId", "type": "string" },
+        { "name": "score", "type": "number" },
+        { "name": "status", "type": "string" }
+      ]
+    },
+    {
+      "name": "bookmarks",
+      "description": "User bookmarks",
+      "fields": [
+        { "name": "userId", "type": "string" },
+        { "name": "questionId", "type": "string" },
+        { "name": "notes", "type": "string" }
+      ]
+    }
+  ]
+}
