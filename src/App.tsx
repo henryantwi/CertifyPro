@@ -106,13 +106,20 @@ export default function App() {
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<Login />} />
               <Route path="/practice/:id" element={<PracticeSession />} />
+              <Route
+                path="/exam/:id"
+                element={
+                  <ProtectedRoute>
+                    <ExamSession />
+                  </ProtectedRoute>
+                }
+              />
               <Route path="/catalog" element={<AppLayout><CertificationCatalog /></AppLayout>} />
               <Route path="/catalog/:id" element={<AppLayout><CertificationDetails /></AppLayout>} />
 
               {/* Protected Routes with Layout */}
               <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
                 <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/exam/:id" element={<ExamSession />} />
                 <Route path="/analytics" element={<AnalyticsPage />} />
                 <Route path="/bookmarks" element={<BookmarksPage />} />
                 <Route path="/settings" element={<SettingsPage />} />

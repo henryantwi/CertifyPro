@@ -107,10 +107,10 @@ export const DragDropQuestion = ({
                   ? 'divider'
                   : 'primary.light',
                 bgcolor: snapshot.isDraggingOver
-                  ? 'primary.50'
+                  ? 'action.selected'
                   : disabled
                   ? 'transparent'
-                  : 'grey.50',
+                  : 'action.hover',
                 p: { xs: 1.5, sm: 2 },
                 transition: 'border-color 0.2s, background-color 0.2s',
                 minHeight: 120,
@@ -172,11 +172,16 @@ export const DragDropQuestion = ({
                               : snap.isDragging
                               ? 'primary.main'
                               : 'divider',
-                            bgcolor: isCorrectPos
-                              ? 'success.50'
-                              : isWrongPos
-                              ? 'error.50'
-                              : 'background.paper',
+                            bgcolor: (t) =>
+                              isCorrectPos
+                                ? t.palette.mode === 'dark'
+                                  ? 'rgba(34,197,94,0.18)'
+                                  : 'rgba(34,197,94,0.12)'
+                                : isWrongPos
+                                  ? t.palette.mode === 'dark'
+                                    ? 'rgba(239,68,68,0.18)'
+                                    : 'rgba(239,68,68,0.12)'
+                                  : t.palette.background.paper,
                             boxShadow: snap.isDragging
                               ? '0 8px 20px rgba(37, 99, 235, 0.25)'
                               : '0 1px 2px rgba(0,0,0,0.04)',
@@ -277,7 +282,7 @@ export const DragDropQuestion = ({
             mt: 2,
             p: 2,
             borderRadius: 1,
-            bgcolor: 'grey.50',
+            bgcolor: 'action.hover',
             border: '1px solid',
             borderColor: 'divider',
           }}

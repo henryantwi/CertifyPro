@@ -27,13 +27,13 @@ export const QuestionRenderer = ({ question, userAnswer, onChange, disabled }: P
                   value={opt}
                   control={<Radio />}
                   label={opt}
-                  sx={{ 
-                    mb: 1, 
-                    p: 1, 
+                  sx={{
+                    mb: 1,
+                    p: 1,
                     border: '1px solid',
                     borderColor: userAnswer === opt ? 'primary.main' : 'divider',
                     borderRadius: 1,
-                    bgcolor: userAnswer === opt ? 'primary.50' : 'transparent',
+                    bgcolor: userAnswer === opt ? 'action.selected' : 'transparent',
                   }}
                 />
               ))}
@@ -64,13 +64,13 @@ export const QuestionRenderer = ({ question, userAnswer, onChange, disabled }: P
                     />
                   }
                   label={opt}
-                  sx={{ 
-                    mb: 1, 
-                    p: 1, 
+                  sx={{
+                    mb: 1,
+                    p: 1,
                     border: '1px solid',
                     borderColor: selectedOptions.includes(opt) ? 'primary.main' : 'divider',
                     borderRadius: 1,
-                    bgcolor: selectedOptions.includes(opt) ? 'primary.50' : 'transparent',
+                    bgcolor: selectedOptions.includes(opt) ? 'action.selected' : 'transparent',
                   }}
                 />
               ))}

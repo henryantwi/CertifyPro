@@ -1,10 +1,12 @@
 import { Box, Typography, Paper, CircularProgress, Chip, Alert } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAuth } from '../firebase/auth';
 import { Attempt, Certification } from '../types';
-import { EmojiEvents, TrendingUp, Assessment, Bolt } from '@mui/icons-material';
+import { EmojiEvents, TrendingUp, Assessment, Bolt, Analytics as AnalyticsIcon } from '@mui/icons-material';
+import { EmptyState } from '../components/ui/EmptyState';
 
 // ------- SVG Line Chart -------
 interface ChartPoint {
@@ -14,6 +16,7 @@ interface ChartPoint {
 }
 
 const ScoreLineChart = ({ points }: { points: ChartPoint[] }) => {
+  const theme = useTheme();
   if (points.length < 2) {
     return (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 200 }}>
@@ -23,6 +26,12 @@ const ScoreLineChart = ({ points }: { points: ChartPoint[] }) => {
       </Box>
     );
   }
+
+  const axisColor = theme.palette.divider;
+  const textColor = theme.palette.text.secondary;
+  const primaryColor = theme.palette.primary.main;
+  const successColor = theme.palette.success.main;
+  const errorColor = theme.palette.error.main;
 
   const W = 600;
   const H = 200;
@@ -61,20 +70,20 @@ const ScoreLineChart = ({ points }: { points: ChartPoint[] }) => {
           y1={passY}
           x2={W - PAD.right}
           y2={passY}
-          stroke="#ef4444"
+          stroke={errorColor}
           strokeWidth={1}
           strokeDasharray="4 3"
           opacity={0.5}
         />
-        <text x={PAD.left + 4} y={passY - 4} fontSize={10} fill="#ef4444" opacity={0.7}>
+        <text x={PAD.left + 4} y={passY - 4} fontSize={10} fill={errorColor} opacity={0.7}>
           Pass (70%)
         </text>
 
         {/* Area fill */}
-        <path d={areaPath} fill="#3b82f6" opacity={0.08} />
+        <path d={areaPath} fill={primaryColor} opacity={0.08} />
 
         {/* Line */}
-        <path d={linePath} fill="none" stroke="#3b82f6" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+        <path d={linePath} fill="none" stroke={primaryColor} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
 
         {/* Dots */}
         {points.map((p, i) => (
@@ -83,8 +92,8 @@ const ScoreLineChart = ({ points }: { points: ChartPoint[] }) => {
               cx={xScale(i)}
               cy={yScale(p.score)}
               r={5}
-              fill={p.score >= 70 ? '#22c55e' : '#ef4444'}
-              stroke="#fff"
+              fill={p.score >= 70 ? successColor : errorColor}
+              stroke={theme.palette.background.paper}
               strokeWidth={2}
             />
             <text
@@ -92,7 +101,7 @@ const ScoreLineChart = ({ points }: { points: ChartPoint[] }) => {
               y={yScale(p.score) - 10}
               textAnchor="middle"
               fontSize={10}
-              fill="#64748b"
+              fill={textColor}
             >
               {p.score}%
             </text>
@@ -107,7 +116,7 @@ const ScoreLineChart = ({ points }: { points: ChartPoint[] }) => {
             y={H - 8}
             textAnchor="middle"
             fontSize={9}
-            fill="#94a3b8"
+            fill={textColor}
           >
             {p.label}
           </text>
@@ -119,8 +128,8 @@ const ScoreLineChart = ({ points }: { points: ChartPoint[] }) => {
           if (y < PAD.top - 5 || y > PAD.top + chartH + 5) return null;
           return (
             <g key={tick}>
-              <line x1={PAD.left - 4} y1={y} x2={PAD.left} y2={y} stroke="#cbd5e1" strokeWidth={1} />
-              <text x={PAD.left - 6} y={y + 4} textAnchor="end" fontSize={9} fill="#94a3b8">
+              <line x1={PAD.left - 4} y1={y} x2={PAD.left} y2={y} stroke={axisColor} strokeWidth={1} />
+              <text x={PAD.left - 6} y={y + 4} textAnchor="end" fontSize={9} fill={textColor}>
                 {tick}
               </text>
             </g>
@@ -128,8 +137,8 @@ const ScoreLineChart = ({ points }: { points: ChartPoint[] }) => {
         })}
 
         {/* Axes */}
-        <line x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={PAD.top + chartH} stroke="#e2e8f0" strokeWidth={1} />
-        <line x1={PAD.left} y1={PAD.top + chartH} x2={W - PAD.right} y2={PAD.top + chartH} stroke="#e2e8f0" strokeWidth={1} />
+        <line x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={PAD.top + chartH} stroke={axisColor} strokeWidth={1} />
+        <line x1={PAD.left} y1={PAD.top + chartH} x2={W - PAD.right} y2={PAD.top + chartH} stroke={axisColor} strokeWidth={1} />
       </svg>
     </Box>
   );
@@ -155,7 +164,7 @@ const CertBarChart = ({
               {item.avg}% avg · {item.count} attempt{item.count !== 1 ? 's' : ''}
             </Typography>
           </Box>
-          <Box sx={{ height: 10, borderRadius: 5, bgcolor: 'grey.100', overflow: 'hidden' }}>
+          <Box sx={{ height: 10, borderRadius: 5, bgcolor: 'action.hover', overflow: 'hidden' }}>
             <Box
               sx={{
                 height: '100%',
@@ -259,28 +268,24 @@ export const AnalyticsPage = () => {
       value: allAttempts.length,
       icon: <Assessment />,
       color: 'primary.main',
-      bg: 'primary.50',
     },
     {
       label: 'Best Score',
       value: bestScore !== null ? `${bestScore}%` : '—',
       icon: <EmojiEvents />,
       color: 'warning.main',
-      bg: 'warning.50',
     },
     {
       label: 'Average Score',
       value: avgScore !== null ? `${avgScore}%` : '—',
       icon: <TrendingUp />,
       color: 'success.main',
-      bg: 'success.50',
     },
     {
       label: 'Exam Pass Rate',
       value: passRate !== null ? `${passRate}%` : '—',
       icon: <Bolt />,
       color: 'secondary.main',
-      bg: 'secondary.50',
     },
   ];
 
@@ -306,7 +311,7 @@ export const AnalyticsPage = () => {
             elevation={0}
             sx={{ p: 3, border: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 2 }}
           >
-            <Box sx={{ p: 1.5, bgcolor: stat.bg, borderRadius: 2, color: stat.color }}>
+            <Box sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 2, color: stat.color }}>
               {stat.icon}
             </Box>
             <Box>
@@ -322,19 +327,11 @@ export const AnalyticsPage = () => {
       </Box>
 
       {completedWithScore.length === 0 ? (
-        <Paper
-          sx={{
-            p: 6,
-            textAlign: 'center',
-            border: '1px dashed',
-            borderColor: 'divider',
-            bgcolor: 'transparent',
-          }}
-        >
-          <Typography color="text.secondary">
-            No completed sessions yet. Finish a practice session or exam to see your analytics here.
-          </Typography>
-        </Paper>
+        <EmptyState
+          icon={<AnalyticsIcon />}
+          title="No analytics yet"
+          description="Finish a practice session or exam and your trend line, pass rate, and per-certification breakdown will appear here."
+        />
       ) : (
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '7fr 5fr' }, gap: 4 }}>
           {/* Score over time */}

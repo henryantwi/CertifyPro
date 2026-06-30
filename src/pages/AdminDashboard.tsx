@@ -17,6 +17,7 @@ import {
   Divider,
   Tooltip,
   Skeleton,
+  Backdrop,
 } from '@mui/material';
 import {
   Upload,
@@ -435,6 +436,9 @@ export const AdminDashboard = () => {
 
     setPublishing(true);
     setPublishError(null);
+    // #region agent log
+    fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'C',location:'AdminDashboard.tsx:436',message:'handlePublish entered, validation passed',data:{certId:result.data.id,sectionCount:result.data.sections.length},timestamp:Date.now()})}).catch(()=>{});
+    // #endregion
     try {
       const certData = result.data;
       const batch = writeBatch(db);
@@ -476,7 +480,19 @@ export const AdminDashboard = () => {
         });
       });
 
-      await batch.commit();
+      // #region agent log
+      fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'A',location:'AdminDashboard.tsx:479',message:'BEFORE batch.commit',data:{totalQuestions},timestamp:Date.now()})}).catch(()=>{});
+      const __commitWatchdog = setTimeout(()=>{fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'A',location:'AdminDashboard.tsx:479',message:'WATCHDOG: batch.commit still pending after 10s (likely hung/unreachable Firestore)',data:{},timestamp:Date.now()})}).catch(()=>{});},10000);
+      // #endregion
+      const commitPromise = batch.commit();
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        window.setTimeout(() => reject(new Error('Publish timed out after 20s. Check Firestore connection and security rules.')), 20000),
+      );
+      await Promise.race([commitPromise, timeoutPromise]);
+      // #region agent log
+      clearTimeout(__commitWatchdog);
+      fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'A',location:'AdminDashboard.tsx:480',message:'AFTER batch.commit resolved OK',data:{totalQuestions},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
       setSuccessMessage(
         `Successfully published "${certData.title}" with ${certData.sections.length} section${
           certData.sections.length === 1 ? '' : 's'
@@ -484,6 +500,9 @@ export const AdminDashboard = () => {
       );
       setActiveStep(2);
     } catch (err: any) {
+      // #region agent log
+      fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'D',location:'AdminDashboard.tsx:486',message:'batch.commit threw error',data:{code:err?.code,message:err?.message},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
       setPublishError(err?.message ?? 'Failed to publish');
     } finally {
       setPublishing(false);
@@ -850,6 +869,24 @@ export const AdminDashboard = () => {
           </Button>
         </Paper>
       )}
+
+      <Backdrop
+        open={publishing}
+        sx={(theme) => ({
+          zIndex: theme.zIndex.modal + 2,
+          color: '#fff',
+          flexDirection: 'column',
+          gap: 2,
+        })}
+      >
+        <CircularProgress color="inherit" size={48} />
+        <Typography variant="h6" fontWeight={700}>
+          Publishing certification…
+        </Typography>
+        <Typography variant="body2" sx={{ opacity: 0.85 }}>
+          Saving sections and questions to Firestore
+        </Typography>
+      </Backdrop>
     </Box>
   );
 };

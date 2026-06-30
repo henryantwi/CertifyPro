@@ -162,17 +162,18 @@ export const ResultsReview = ({
               sx={{
                 p: 2,
                 borderRadius: 1,
-                bgcolor: skipped
-                  ? 'warning.50'
-                  : correct_
-                  ? 'success.50'
-                  : 'error.50',
+                bgcolor: (t) => {
+                  const isDark = t.palette.mode === 'dark';
+                  if (skipped) return isDark ? 'rgba(245,158,11,0.15)' : 'rgba(245,158,11,0.12)';
+                  if (correct_) return isDark ? 'rgba(34,197,94,0.15)' : 'rgba(34,197,94,0.12)';
+                  return isDark ? 'rgba(239,68,68,0.15)' : 'rgba(239,68,68,0.12)';
+                },
                 border: '1px solid',
                 borderColor: skipped
                   ? 'warning.main'
                   : correct_
-                  ? 'success.main'
-                  : 'error.main',
+                    ? 'success.main'
+                    : 'error.main',
               }}
             >
               {!correct_ && !skipped && (

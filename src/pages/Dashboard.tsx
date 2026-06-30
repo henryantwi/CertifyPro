@@ -4,8 +4,17 @@ import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { useAuth } from '../firebase/auth';
 import { Attempt, Certification } from '../types';
-import { School, TrendingUp, AccessTime } from '@mui/icons-material';
+import {
+  School,
+  TrendingUp,
+  AccessTime,
+  LocalFireDepartment,
+  School as SchoolIcon,
+} from '@mui/icons-material';
 import { useNavigate } from 'react-router';
+import { useMemo } from 'react';
+import { computeStreak } from '../lib/streak';
+import { EmptyState } from '../components/ui/EmptyState';
 
 const FIVE_MIN = 1000 * 60 * 5;
 
@@ -27,11 +36,11 @@ export const Dashboard = () => {
       if (!user) return [];
       const q = query(collection(db, 'attempts'), where('userId', '==', user.uid));
       const snapshot = await getDocs(q);
-      const docs = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Attempt));
+      const docs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as Attempt));
       docs.sort(
         (a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime(),
       );
-      return docs.slice(0, 10);
+      return docs;
     },
   });
 
@@ -43,7 +52,7 @@ export const Dashboard = () => {
     queryFn: async () => {
       const snapshot = await getDocs(collection(db, 'certifications'));
       const certMap: Record<string, string> = {};
-      snapshot.forEach(d => {
+      snapshot.forEach((d) => {
         certMap[d.id] = (d.data() as Certification).title;
       });
       return certMap;
@@ -51,10 +60,11 @@ export const Dashboard = () => {
   });
 
   const safeAttempts = attempts || [];
+  const recentAttempts = safeAttempts.slice(0, 10);
   const completedExams = safeAttempts.filter(
-    a => a.mode === 'exam' && a.status === 'completed',
+    (a) => a.mode === 'exam' && a.status === 'completed',
   );
-  const practiceCount = safeAttempts.filter(a => a.mode === 'practice').length;
+  const practiceCount = safeAttempts.filter((a) => a.mode === 'practice').length;
   const averageScore =
     completedExams.length > 0
       ? Math.round(
@@ -63,68 +73,115 @@ export const Dashboard = () => {
         )
       : 0;
 
+  const streak = useMemo(() => computeStreak(safeAttempts), [safeAttempts]);
+
   const stats = [
     {
       label: 'Exams Completed',
       value: completedExams.length,
       icon: <School />,
       color: 'primary.main',
-      bg: 'primary.50',
     },
     {
       label: 'Average Score',
       value: `${averageScore}%`,
       icon: <TrendingUp />,
       color: 'secondary.main',
-      bg: 'secondary.50',
     },
     {
       label: 'Practice Sessions',
       value: practiceCount,
       icon: <AccessTime />,
       color: 'success.main',
-      bg: 'success.50',
+    },
+    {
+      label: 'Current Streak',
+      value:
+        streak.current > 0
+          ? `${streak.current}d`
+          : streak.lastActivityDaysAgo !== null
+            ? `−${streak.lastActivityDaysAgo}d`
+            : '—',
+      icon: <LocalFireDepartment />,
+      color: 'warning.main',
+      caption:
+        streak.current > 0
+          ? streak.current === streak.longest
+            ? 'New personal best!'
+            : `Longest: ${streak.longest}d`
+          : streak.lastActivityDaysAgo !== null
+            ? `Last activity ${streak.lastActivityDaysAgo}d ago`
+            : 'Start a session today',
     },
   ];
 
   return (
     <Box>
-      <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 1 }}>
+      <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
         Welcome back, {user?.displayName || 'Student'}!
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 4 }}>
         Track your certification progress and recent activity.
       </Typography>
 
-      {/* Stat cards - render immediately */}
+      {/* Stat cards */}
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' },
-          gap: 4,
-          mb: 6,
+          gridTemplateColumns: {
+            xs: '1fr',
+            sm: 'repeat(2, 1fr)',
+            md: 'repeat(4, 1fr)',
+          },
+          gap: 3,
+          mb: 5,
         }}
       >
-        {stats.map(stat => (
+        {stats.map((stat) => (
           <Paper
             key={stat.label}
             elevation={0}
-            sx={{ p: 3, display: 'flex', alignItems: 'center', border: '1px solid', borderColor: 'divider' }}
+            sx={{
+              p: 2.5,
+              display: 'flex',
+              alignItems: 'center',
+              border: '1px solid',
+              borderColor: 'divider',
+              minHeight: 88,
+            }}
           >
             <Box
-              sx={{ p: 2, bgcolor: stat.bg, borderRadius: 2, mr: 2, color: stat.color }}
+              sx={{
+                p: 1.5,
+                bgcolor: 'action.hover',
+                borderRadius: 2,
+                mr: 2,
+                color: stat.color,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
               {stat.icon}
             </Box>
-            <Box sx={{ flexGrow: 1 }}>
-              <Typography color="text.secondary" variant="body2">
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+              <Typography color="text.secondary" variant="caption">
                 {stat.label}
               </Typography>
               {attemptsLoading ? (
                 <Skeleton variant="text" width={80} height={32} />
               ) : (
-                <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
+                <Typography variant="h5" sx={{ fontWeight: 700 }}>
                   {stat.value}
+                </Typography>
+              )}
+              {stat.caption && !attemptsLoading && (
+                <Typography
+                  variant="caption"
+                  sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}
+                  noWrap
+                >
+                  {stat.caption}
                 </Typography>
               )}
             </Box>
@@ -132,7 +189,7 @@ export const Dashboard = () => {
         ))}
       </Box>
 
-      <Typography variant="h5" sx={{ fontWeight: 'bold', mb: 2 }}>
+      <Typography variant="h5" sx={{ fontWeight: 700, mb: 2 }}>
         Recent Activity
       </Typography>
 
@@ -155,7 +212,7 @@ export const Dashboard = () => {
             gap: 3,
           }}
         >
-          {[0, 1, 2].map(i => (
+          {[0, 1, 2].map((i) => (
             <Card key={i} variant="outlined">
               <CardContent>
                 <Skeleton variant="text" width={100} height={16} />
@@ -166,23 +223,16 @@ export const Dashboard = () => {
             </Card>
           ))}
         </Box>
-      ) : safeAttempts.length === 0 ? (
-        <Paper
-          sx={{
-            p: 4,
-            textAlign: 'center',
-            bgcolor: 'transparent',
-            border: '1px dashed',
-            borderColor: 'divider',
+      ) : recentAttempts.length === 0 ? (
+        <EmptyState
+          icon={<SchoolIcon />}
+          title="No activity yet"
+          description="Start a practice session or exam to see your history here."
+          action={{
+            label: 'Browse Certifications',
+            onClick: () => navigate('/catalog'),
           }}
-        >
-          <Typography color="text.secondary" sx={{ mb: 2 }}>
-            No activity yet. Start a practice session or exam to see your history.
-          </Typography>
-          <Button variant="contained" onClick={() => navigate('/catalog')}>
-            Browse Certifications
-          </Button>
-        </Paper>
+        />
       ) : (
         <Box
           sx={{
@@ -191,12 +241,12 @@ export const Dashboard = () => {
             gap: 3,
           }}
         >
-          {safeAttempts.map(attempt => (
+          {recentAttempts.map((attempt) => (
             <Card key={attempt.id} variant="outlined">
               <CardContent>
                 <Typography
                   variant="overline"
-                  sx={{ fontWeight: 'bold' }}
+                  sx={{ fontWeight: 700 }}
                   color={attempt.mode === 'exam' ? 'error.main' : 'primary.main'}
                 >
                   {attempt.mode === 'exam' ? 'Exam Simulation' : 'Practice Mode'}
@@ -204,7 +254,7 @@ export const Dashboard = () => {
                 <Typography
                   variant="h6"
                   sx={{
-                    fontWeight: 'bold',
+                    fontWeight: 700,
                     mb: 1,
                     display: '-webkit-box',
                     overflow: 'hidden',
@@ -225,11 +275,18 @@ export const Dashboard = () => {
                       px: 1.5,
                       py: 0.5,
                       borderRadius: 1,
-                      bgcolor: attempt.score >= 70 ? 'success.50' : 'error.50',
-                      color: attempt.score >= 70 ? 'success.dark' : 'error.dark',
+                      bgcolor: (t) =>
+                        attempt.score! >= 70
+                          ? t.palette.mode === 'dark'
+                            ? 'rgba(34, 197, 94, 0.15)'
+                            : 'rgba(34, 197, 94, 0.12)'
+                          : t.palette.mode === 'dark'
+                            ? 'rgba(239, 68, 68, 0.15)'
+                            : 'rgba(239, 68, 68, 0.12)',
+                      color: attempt.score >= 70 ? 'success.main' : 'error.main',
                     }}
                   >
-                    <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>
                       Score: {attempt.score}%
                     </Typography>
                   </Box>

@@ -12,7 +12,8 @@ import Markdown from 'react-markdown';
 import Confetti from 'react-confetti';
 import { useBookmarks } from '../hooks/useBookmarks';
 import { ResultsReview } from '../components/results/ResultsReview';
-import { calculateScore } from '../lib/scoring';
+import { calculateScore, isAnswerCorrect, isAnswered } from '../lib/scoring';
+import { useAppStore } from '../store/useStore';
 
 export const PracticeSession = () => {
   const { id } = useParams<{ id: string }>();
@@ -20,6 +21,7 @@ export const PracticeSession = () => {
   const { user } = useAuth();
   
   const { isBookmarked, toggleBookmark } = useBookmarks(id || '');
+  const successConfetti = useAppStore((s) => s.notifications.successConfetti);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
@@ -127,27 +129,13 @@ export const PracticeSession = () => {
 
   const isCorrect = () => {
     if (!isRevealed) return null;
-    
-    // Simple equality for single-choice and true-false
-    if (question.type === 'single-choice' || question.type === 'true-false') {
-      return currentAnswer === question.correctAnswer;
-    }
-    
-    // Array equality for multiple choice
-    if (question.type === 'multiple-choice') {
-      const correctArr = Array.isArray(question.correctAnswer) ? question.correctAnswer : [];
-      const answerArr = Array.isArray(currentAnswer) ? currentAnswer : [];
-      if (correctArr.length !== answerArr.length) return false;
-      return correctArr.every(val => answerArr.includes(val));
-    }
-    
-    return false; // Fallback
+    return isAnswerCorrect(question, currentAnswer);
   };
 
   if (showResults) {
     return (
       <Box sx={{ p: 4, maxWidth: 900, mx: 'auto', mt: 4, pb: 8 }}>
-        {score >= 80 && <Confetti recycle={false} numberOfPieces={500} />}
+        {score >= 80 && successConfetti && <Confetti recycle={false} numberOfPieces={500} />}
         <ResultsReview
           questions={questions}
           answers={answers}
@@ -249,7 +237,7 @@ export const PracticeSession = () => {
                       borderRadius: 1,
                       border: '1px solid',
                       borderColor: currentIndex === idx ? 'primary.main' : 'divider',
-                      bgcolor: currentIndex === idx ? 'primary.50' : hasAnswer ? 'grey.100' : 'transparent',
+                      bgcolor: currentIndex === idx ? 'action.selected' : hasAnswer ? 'action.hover' : 'transparent',
                       position: 'relative'
                     }}
                   >
@@ -282,7 +270,7 @@ export const PracticeSession = () => {
               variant="contained" 
               color="primary"
               onClick={handleCheckAnswer}
-              disabled={currentAnswer === undefined || currentAnswer === ''}
+              disabled={!isAnswered(question, currentAnswer)}
             >
               Check Answer
             </Button>

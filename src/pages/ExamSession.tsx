@@ -49,6 +49,7 @@ import { QuestionRenderer } from '../components/questions/QuestionRenderer';
 import { useAuth } from '../firebase/auth';
 import { ExamTimer } from '../components/exam/ExamTimer';
 import Confetti from 'react-confetti';
+import { useAppStore } from '../store/useStore';
 
 type ExamPhase = 'setup' | 'running' | 'review' | 'results';
 type NumQuestionsSelection = number | 'all';
@@ -102,6 +103,7 @@ export const ExamSession = () => {
 
   // ----- UI state -----
   const { isBookmarked, toggleBookmark } = useBookmarks(id || '');
+  const successConfetti = useAppStore((s) => s.notifications.successConfetti);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [flagged, setFlagged] = useState<Record<string, boolean>>({});
@@ -206,12 +208,23 @@ export const ExamSession = () => {
       const finalScore = calculateScore(examQuestionsRef.current, answers);
       setScore(finalScore);
       if (id) sessionStorage.removeItem(storageKey(id));
+
+      // Show results immediately — never block the UI on Firestore
+      setSubmitting(false);
+      setPhase('results');
+
+      // #region agent log
+      fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'E',location:'ExamSession.tsx:209',message:'finishExam entered, results shown',data:{auto,hasUser:!!user,questionCount:examQuestionsRef.current.length,finalScore},timestamp:Date.now()})}).catch(()=>{});
+      // #endregion
+
       if (user && id) {
         try {
           const startIso = startEpochMs
             ? new Date(startEpochMs).toISOString()
             : new Date().toISOString();
-          await addDoc(collection(db, 'attempts'), {
+          // #region agent log
+          fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'E',location:'ExamSession.tsx:214',message:'BEFORE addDoc attempts',data:{certId:id},timestamp:Date.now()})}).catch(()=>{});
+          const savePromise = addDoc(collection(db, 'attempts'), {
             userId: user.uid,
             certificationId: id,
             mode: 'exam',
@@ -224,12 +237,24 @@ export const ExamSession = () => {
             durationMinutes,
             autoSubmitted: auto,
           });
-        } catch (err) {
+          const timeoutPromise = new Promise<never>((_, reject) =>
+            window.setTimeout(() => reject(new Error('Firestore save timed out after 15s')), 15000),
+          );
+          await Promise.race([savePromise, timeoutPromise]);
+          fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'E',location:'ExamSession.tsx:226',message:'AFTER addDoc attempts OK',data:{},timestamp:Date.now()})}).catch(()=>{});
+          // #endregion
+        } catch (err: any) {
+          // #region agent log
+          fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'E',location:'ExamSession.tsx:228',message:'addDoc attempts failed',data:{message:err?.message},timestamp:Date.now()})}).catch(()=>{});
+          // #endregion
           console.error('Failed to save attempt', err);
+          setSnackbar({
+            open: true,
+            message: 'Results shown, but saving your attempt failed. Check your connection.',
+            severity: 'warning',
+          });
         }
       }
-      setSubmitting(false);
-      setPhase('results');
     },
     [answers, commitCurrentQuestionTime, durationMinutes, id, startEpochMs, user]
   );
@@ -411,6 +436,7 @@ export const ExamSession = () => {
   };
 
   const handleManualSubmit = () => {
+    setSubmitting(true);
     void finishExam(false);
   };
 
@@ -621,7 +647,7 @@ export const ExamSession = () => {
   if (phase === 'results') {
     return (
       <Box sx={{ p: 4, maxWidth: 900, mx: 'auto', mt: 4, pb: 8 }}>
-        {score >= 80 && <Confetti recycle={false} numberOfPieces={500} />}
+        {score >= 80 && successConfetti && <Confetti recycle={false} numberOfPieces={500} />}
         <ResultsReview
           questions={examQuestions}
           answers={answers}
@@ -781,9 +807,9 @@ export const ExamSession = () => {
                       borderColor: currentIndex === idx ? 'primary.main' : 'divider',
                       bgcolor:
                         currentIndex === idx
-                          ? 'primary.50'
+                          ? 'action.selected'
                           : hasAnswer
-                            ? 'grey.100'
+                            ? 'action.hover'
                             : 'transparent',
                       position: 'relative',
                     }}
@@ -846,7 +872,7 @@ export const ExamSession = () => {
         )}
       </Paper>
 
-      <Dialog open={phase === 'review'} onClose={() => setPhase('running')}>
+      <Dialog open={phase === 'review'} onClose={() => !submitting && setPhase('running')}>
         <DialogTitle>Submit Exam?</DialogTitle>
         <DialogContent>
           <Typography>
@@ -859,9 +885,17 @@ export const ExamSession = () => {
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setPhase('running')}>Return to Exam</Button>
-          <Button onClick={handleManualSubmit} variant="contained" color="error">
-            Submit Final Answers
+          <Button onClick={() => setPhase('running')} disabled={submitting}>
+            Return to Exam
+          </Button>
+          <Button
+            onClick={handleManualSubmit}
+            variant="contained"
+            color="error"
+            disabled={submitting}
+            startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
+          >
+            {submitting ? 'Submitting…' : 'Submit Final Answers'}
           </Button>
         </DialogActions>
       </Dialog>
@@ -885,11 +919,16 @@ export const ExamSession = () => {
 
       <Backdrop
         open={submitting}
-        sx={{ zIndex: 2500, color: '#fff', flexDirection: 'column', gap: 2 }}
+        sx={(theme) => ({
+          zIndex: theme.zIndex.modal + 2,
+          color: '#fff',
+          flexDirection: 'column',
+          gap: 2,
+        })}
       >
         <CircularProgress color="inherit" />
         <Typography variant="h6" fontWeight={700}>
-          Time's up — submitting your exam
+          Submitting your exam
         </Typography>
         <Typography variant="body2" sx={{ opacity: 0.85 }}>
           Scoring your responses…
