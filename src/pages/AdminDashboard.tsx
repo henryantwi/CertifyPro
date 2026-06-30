@@ -1,9 +1,44 @@
-import { Box, Button, Typography, Paper, Alert, AlertTitle, Stack, CircularProgress } from '@mui/material';
-import { Upload, Download, CheckCircle, Error as ErrorIcon } from '@mui/icons-material';
-import { useState, useRef } from 'react';
+import {
+  Box,
+  Button,
+  Typography,
+  Paper,
+  Alert,
+  AlertTitle,
+  Stack,
+  CircularProgress,
+  Stepper,
+  Step,
+  StepLabel,
+  TextField,
+  Chip,
+  Tabs,
+  Tab,
+  Divider,
+  Tooltip,
+} from '@mui/material';
+import {
+  Upload,
+  Download,
+  CheckCircle,
+  Publish,
+  RestartAlt,
+  Add,
+} from '@mui/icons-material';
+import { useState, useRef, useMemo } from 'react';
 import { z } from 'zod';
+import Editor from '@monaco-editor/react';
 import { db } from '../firebase/config';
-import { doc, setDoc, writeBatch, collection } from 'firebase/firestore';
+import { doc, writeBatch, collection } from 'firebase/firestore';
+import type { QuestionType } from '../types';
+import { SectionEditor } from '../components/admin/SectionEditor';
+import {
+  QUESTION_TYPE_LABELS,
+  type EditableCertification,
+  type EditableQuestion,
+  type EditableSection,
+  type QuestionValidation,
+} from '../components/admin/types';
 
 const questionSchema = z.object({
   id: z.string().min(1, "Question ID is required"),
@@ -94,46 +129,301 @@ const exampleTemplate = {
   ]
 };
 
+const STEPS = ['Upload JSON', 'Preview & edit', 'Publish'];
+
+const normalizeQuestion = (raw: any, idx: number): EditableQuestion => {
+  const type = (raw?.type as QuestionType) ?? 'single-choice';
+
+  const options: string[] = Array.isArray(raw?.options)
+    ? raw.options.map((o: any) => (typeof o === 'string' ? o : String(o)))
+    : [];
+
+  let correctAnswer: string | string[];
+  if (Array.isArray(raw?.correctAnswer)) {
+    correctAnswer = raw.correctAnswer.map((c: any) => (typeof c === 'string' ? c : String(c)));
+  } else if (raw?.correctAnswer != null) {
+    correctAnswer = String(raw.correctAnswer);
+  } else {
+    correctAnswer = type === 'multiple-choice' || type === 'drag-drop' ? [] : '';
+  }
+
+  return {
+    id: String(raw?.id ?? `q-${Date.now()}-${idx}`),
+    type,
+    content: String(raw?.content ?? ''),
+    options,
+    correctAnswer,
+    explanation: String(raw?.explanation ?? ''),
+    imageUrl: raw?.imageUrl ? String(raw.imageUrl) : '',
+  };
+};
+
+const toEditableCert = (input: any): EditableCertification => {
+  if (!input || typeof input !== 'object') {
+    throw new Error('Expected a JSON object at the top level.');
+  }
+  return {
+    id: String(input.id ?? ''),
+    provider: String(input.provider ?? ''),
+    title: String(input.title ?? ''),
+    description: String(input.description ?? ''),
+    imageUrl: input.imageUrl ? String(input.imageUrl) : '',
+    sections: Array.isArray(input.sections)
+      ? input.sections.map((s: any, sIdx: number) => ({
+          id: String(s?.id ?? `sec-${sIdx + 1}`),
+          title: String(s?.title ?? ''),
+          order: typeof s?.order === 'number' ? s.order : sIdx + 1,
+          questions: Array.isArray(s?.questions)
+            ? s.questions.map((q: any, qIdx: number) => normalizeQuestion(q, qIdx))
+            : [],
+        }))
+      : [],
+  };
+};
+
+const stripOptional = (value: string | undefined): string | undefined => {
+  if (value == null) return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+};
+
+const validateQuestion = (q: EditableQuestion): QuestionValidation => {
+  const errors: string[] = [];
+  const normalized = { ...q, imageUrl: stripOptional(q.imageUrl) };
+  const result = questionSchema.safeParse(normalized);
+  if (!result.success) {
+    result.error.issues.forEach((issue) => {
+      errors.push(`${issue.path.join('.') || 'question'}: ${issue.message}`);
+    });
+  }
+
+  switch (q.type) {
+    case 'single-choice': {
+      if (q.options.length < 2) errors.push('Need at least 2 options');
+      if (q.options.some((o) => !o.trim())) errors.push('Options cannot be empty');
+      if (typeof q.correctAnswer !== 'string' || !q.correctAnswer) {
+        errors.push('Correct answer must be a non-empty string');
+      } else if (!q.options.includes(q.correctAnswer)) {
+        errors.push('Correct answer must match one of the options');
+      }
+      break;
+    }
+    case 'multiple-choice': {
+      if (q.options.length < 2) errors.push('Need at least 2 options');
+      if (q.options.some((o) => !o.trim())) errors.push('Options cannot be empty');
+      if (!Array.isArray(q.correctAnswer) || q.correctAnswer.length === 0) {
+        errors.push('Correct answer must contain at least one option');
+      } else if (q.correctAnswer.some((c) => !q.options.includes(c))) {
+        errors.push('Every correct answer must match an option');
+      }
+      break;
+    }
+    case 'true-false': {
+      if (q.correctAnswer !== 'true' && q.correctAnswer !== 'false') {
+        errors.push('Correct answer must be "true" or "false"');
+      }
+      break;
+    }
+    case 'drag-drop': {
+      if (q.options.length < 2) errors.push('Need at least 2 options');
+      if (q.options.some((o) => !o.trim())) errors.push('Options cannot be empty');
+      if (!Array.isArray(q.correctAnswer)) {
+        errors.push('Correct answer must be an ordered list');
+      } else {
+        if (q.correctAnswer.length !== q.options.length) {
+          errors.push('Correct order must include every option exactly once');
+        }
+        const optionSet = new Set(q.options);
+        if (q.correctAnswer.some((c) => !optionSet.has(c))) {
+          errors.push('Every item in the order must match an option');
+        }
+        const uniques = new Set(q.correctAnswer);
+        if (uniques.size !== q.correctAnswer.length) {
+          errors.push('Correct order has duplicate items');
+        }
+      }
+      break;
+    }
+    case 'fill-blank': {
+      if (typeof q.correctAnswer !== 'string' || !q.correctAnswer.trim()) {
+        errors.push('Correct answer must be a non-empty string');
+      }
+      break;
+    }
+    default: {
+      if (
+        q.correctAnswer == null ||
+        (typeof q.correctAnswer === 'string' && !q.correctAnswer.trim()) ||
+        (Array.isArray(q.correctAnswer) && q.correctAnswer.length === 0)
+      ) {
+        errors.push('Correct answer is required');
+      }
+      break;
+    }
+  }
+
+  return { valid: errors.length === 0, errors };
+};
+
+const buildFirestorePayload = (cert: EditableCertification) => ({
+  ...cert,
+  imageUrl: stripOptional(cert.imageUrl),
+  sections: cert.sections.map((s) => ({
+    ...s,
+    questions: s.questions.map((q) => ({
+      ...q,
+      imageUrl: stripOptional(q.imageUrl),
+    })),
+  })),
+});
+
+const makeBlankSection = (order: number): EditableSection => ({
+  id: `sec-${Date.now()}`,
+  title: 'New section',
+  order,
+  questions: [],
+});
+
 export const AdminDashboard = () => {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [activeStep, setActiveStep] = useState(0);
+  const [inputTab, setInputTab] = useState<'paste' | 'upload'>('paste');
+  const [rawJson, setRawJson] = useState('');
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [cert, setCert] = useState<EditableCertification | null>(null);
+  const [expandedSection, setExpandedSection] = useState<string | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const validations = useMemo<Record<string, QuestionValidation>>(() => {
+    const map: Record<string, QuestionValidation> = {};
+    if (!cert) return map;
+    cert.sections.forEach((section) => {
+      section.questions.forEach((question) => {
+        map[question.id] = validateQuestion(question);
+      });
+    });
+    return map;
+  }, [cert]);
+
+  const summary = useMemo(() => {
+    const base = {
+      sections: 0,
+      questions: 0,
+      errors: 0,
+      byType: {} as Partial<Record<QuestionType, number>>,
+    };
+    if (!cert) return base;
+    base.sections = cert.sections.length;
+    cert.sections.forEach((section) => {
+      section.questions.forEach((q) => {
+        base.questions += 1;
+        base.byType[q.type] = (base.byType[q.type] ?? 0) + 1;
+        if (!validations[q.id]?.valid) base.errors += 1;
+      });
+    });
+    return base;
+  }, [cert, validations]);
+
+  const metaValid = useMemo(() => {
+    if (!cert) return false;
+    const payload = buildFirestorePayload(cert);
+    const result = certificationSchema
+      .pick({
+        id: true,
+        provider: true,
+        title: true,
+        description: true,
+        imageUrl: true,
+      })
+      .safeParse(payload);
+    return result.success;
+  }, [cert]);
+
+  const canPublish =
+    cert !== null &&
+    summary.questions > 0 &&
+    summary.errors === 0 &&
+    metaValid;
+
   const handleDownloadTemplate = () => {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exampleTemplate, null, 2));
-    const downloadAnchorNode = document.createElement('a');
-    downloadAnchorNode.setAttribute("href", dataStr);
-    downloadAnchorNode.setAttribute("download", "certification_template.json");
-    document.body.appendChild(downloadAnchorNode);
-    downloadAnchorNode.click();
-    downloadAnchorNode.remove();
+    const dataStr =
+      'data:text/json;charset=utf-8,' +
+      encodeURIComponent(JSON.stringify(exampleTemplate, null, 2));
+    const anchor = document.createElement('a');
+    anchor.setAttribute('href', dataStr);
+    anchor.setAttribute('download', 'certification_template.json');
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  };
+
+  const ingestJson = (text: string) => {
+    const parsed = JSON.parse(text);
+    const editable = toEditableCert(parsed);
+    setCert(editable);
+    setRawJson(text);
+    setParseError(null);
+    setActiveStep(1);
+    setExpandedSection(editable.sections[0]?.id ?? null);
+  };
+
+  const handleParsePasted = () => {
+    if (!rawJson.trim()) {
+      setParseError('Paste or upload JSON first.');
+      return;
+    }
+    try {
+      ingestJson(rawJson);
+    } catch (err: any) {
+      setParseError(err?.message ?? 'Invalid JSON');
+    }
   };
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-
-    setLoading(true);
-    setError(null);
-    setSuccess(null);
-
     try {
       const text = await file.text();
-      const json = JSON.parse(text);
-      
-      const result = certificationSchema.safeParse(json);
-      
-      if (!result.success) {
-        const errors = result.error.issues.map(err => `${err.path.join('.')}: ${err.message}`).join(', ');
-        throw new Error(`Validation Error: ${errors}`);
-      }
+      ingestJson(text);
+    } catch (err: any) {
+      setParseError(err?.message ?? 'Failed to read file');
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
+  const handleDiscard = () => {
+    setCert(null);
+    setRawJson('');
+    setParseError(null);
+    setPublishError(null);
+    setSuccessMessage(null);
+    setExpandedSection(null);
+    setActiveStep(0);
+  };
+
+  const handlePublish = async () => {
+    if (!cert) return;
+
+    const payload = buildFirestorePayload(cert);
+    const result = certificationSchema.safeParse(payload);
+    if (!result.success) {
+      setPublishError(
+        result.error.issues
+          .map((i) => `${i.path.join('.') || 'root'}: ${i.message}`)
+          .join('\n'),
+      );
+      return;
+    }
+
+    setPublishing(true);
+    setPublishError(null);
+    try {
       const certData = result.data;
-      
       const batch = writeBatch(db);
-      
-      // Save certification metadata
+
       const certRef = doc(db, 'certifications', certData.id);
       batch.set(certRef, {
         id: certData.id,
@@ -145,9 +435,7 @@ export const AdminDashboard = () => {
       });
 
       let totalQuestions = 0;
-
-      // Save sections and questions
-      certData.sections.forEach(section => {
+      certData.sections.forEach((section) => {
         const sectionRef = doc(db, 'sections', section.id);
         batch.set(sectionRef, {
           id: section.id,
@@ -156,11 +444,11 @@ export const AdminDashboard = () => {
           order: section.order,
         });
 
-        section.questions.forEach(question => {
-          totalQuestions++;
+        section.questions.forEach((question) => {
+          totalQuestions += 1;
           const questionRef = doc(collection(db, 'questions'));
           batch.set(questionRef, {
-            id: question.id, // we might want to use the doc id, but let's keep it if provided
+            id: question.id,
             certificationId: certData.id,
             sectionId: section.id,
             type: question.type,
@@ -174,68 +462,374 @@ export const AdminDashboard = () => {
       });
 
       await batch.commit();
-      setSuccess(`Successfully imported ${certData.title} with ${certData.sections.length} sections and ${totalQuestions} questions.`);
+      setSuccessMessage(
+        `Successfully published "${certData.title}" with ${certData.sections.length} section${
+          certData.sections.length === 1 ? '' : 's'
+        } and ${totalQuestions} question${totalQuestions === 1 ? '' : 's'}.`,
+      );
+      setActiveStep(2);
     } catch (err: any) {
-      setError(err.message || 'Failed to parse JSON');
+      setPublishError(err?.message ?? 'Failed to publish');
     } finally {
-      setLoading(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
+      setPublishing(false);
     }
+  };
+
+  const updateCertField = <K extends keyof EditableCertification>(
+    key: K,
+    value: EditableCertification[K],
+  ) => {
+    if (!cert) return;
+    setCert({ ...cert, [key]: value });
+  };
+
+  const updateSection = (idx: number, next: EditableSection) => {
+    if (!cert) return;
+    const sections = [...cert.sections];
+    sections[idx] = next;
+    setCert({ ...cert, sections });
+  };
+
+  const deleteSection = (idx: number) => {
+    if (!cert) return;
+    const sections = cert.sections.filter((_, i) => i !== idx);
+    setCert({ ...cert, sections });
+  };
+
+  const addSection = () => {
+    if (!cert) return;
+    const nextOrder = cert.sections.length
+      ? Math.max(...cert.sections.map((s) => s.order)) + 1
+      : 1;
+    const created = makeBlankSection(nextOrder);
+    setCert({ ...cert, sections: [...cert.sections, created] });
+    setExpandedSection(created.id);
   };
 
   return (
     <Box>
-      <Typography variant="h4" fontWeight="bold" gutterBottom>Admin Portal</Typography>
-      <Typography color="text.secondary" mb={4}>
-        Manage certifications and question banks.
+      <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 0.5 }}>
+        Admin Portal
+      </Typography>
+      <Typography color="text.secondary" sx={{ mb: 4 }}>
+        Import a certification, preview every question, fix issues inline, then publish.
       </Typography>
 
-      <Paper sx={{ p: 4 }}>
-        <Typography variant="h6" fontWeight="bold" mb={2}>Import Certification (JSON)</Typography>
-        
-        {error && (
-          <Alert severity="error" sx={{ mb: 3 }}>
-            <AlertTitle>Import Error</AlertTitle>
-            {error}
-          </Alert>
-        )}
+      <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
+        <Stepper activeStep={activeStep} alternativeLabel>
+          {STEPS.map((label) => (
+            <Step key={label}>
+              <StepLabel>{label}</StepLabel>
+            </Step>
+          ))}
+        </Stepper>
+      </Paper>
 
-        {success && (
-          <Alert severity="success" sx={{ mb: 3 }}>
-            <AlertTitle>Success</AlertTitle>
-            {success}
-          </Alert>
-        )}
+      {activeStep === 0 && (
+        <Paper sx={{ p: { xs: 2, sm: 3 } }}>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={2}
+            sx={{ alignItems: { sm: 'center' }, mb: 2, justifyContent: 'space-between' }}
+          >
+            <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
+              Provide certification JSON
+            </Typography>
+            <Button
+              variant="outlined"
+              startIcon={<Download />}
+              onClick={handleDownloadTemplate}
+            >
+              Download template
+            </Button>
+          </Stack>
 
-        <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-          <input
-            type="file"
-            accept=".json"
-            style={{ display: 'none' }}
-            ref={fileInputRef}
-            onChange={handleFileUpload}
-          />
+          {parseError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              <AlertTitle>Could not parse JSON</AlertTitle>
+              {parseError}
+            </Alert>
+          )}
+
+          <Tabs
+            value={inputTab}
+            onChange={(_, v: 'paste' | 'upload') => setInputTab(v)}
+            sx={{ mb: 2 }}
+          >
+            <Tab value="paste" label="Paste JSON" />
+            <Tab value="upload" label="Upload file" />
+          </Tabs>
+
+          {inputTab === 'paste' ? (
+            <Box>
+              <Box
+                sx={{
+                  border: 1,
+                  borderColor: 'divider',
+                  borderRadius: 1,
+                  overflow: 'hidden',
+                  mb: 2,
+                }}
+              >
+                <Editor
+                  height="380px"
+                  defaultLanguage="json"
+                  value={rawJson}
+                  onChange={(value) => setRawJson(value ?? '')}
+                  options={{
+                    minimap: { enabled: false },
+                    fontSize: 13,
+                    scrollBeyondLastLine: false,
+                    tabSize: 2,
+                    automaticLayout: true,
+                  }}
+                />
+              </Box>
+              <Stack direction="row" spacing={2}>
+                <Button
+                  variant="contained"
+                  startIcon={<CheckCircle />}
+                  onClick={handleParsePasted}
+                  disabled={!rawJson.trim()}
+                >
+                  Parse &amp; preview
+                </Button>
+                <Button
+                  variant="text"
+                  onClick={() => setRawJson(JSON.stringify(exampleTemplate, null, 2))}
+                >
+                  Load example
+                </Button>
+              </Stack>
+            </Box>
+          ) : (
+            <Box>
+              <input
+                type="file"
+                accept=".json,application/json"
+                style={{ display: 'none' }}
+                ref={fileInputRef}
+                onChange={handleFileUpload}
+              />
+              <Button
+                variant="contained"
+                startIcon={<Upload />}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Choose JSON file
+              </Button>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                The file content will be parsed and shown in the preview screen for review.
+              </Typography>
+            </Box>
+          )}
+        </Paper>
+      )}
+
+      {activeStep === 1 && cert && (
+        <Stack spacing={3}>
+          <Paper sx={{ p: { xs: 2, sm: 3 } }}>
+            <Stack
+              direction={{ xs: 'column', md: 'row' }}
+              spacing={2}
+              sx={{ alignItems: { md: 'center' }, justifyContent: 'space-between', mb: 2 }}
+            >
+              <Box>
+                <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
+                  Preview &amp; edit
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Make changes below. Publish becomes available once every question is valid.
+                </Typography>
+              </Box>
+              <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap' }}>
+                <Chip label={`${summary.sections} section${summary.sections === 1 ? '' : 's'}`} />
+                <Chip label={`${summary.questions} question${summary.questions === 1 ? '' : 's'}`} />
+                <Chip
+                  color={summary.errors === 0 ? 'success' : 'error'}
+                  label={
+                    summary.errors === 0
+                      ? 'All questions valid'
+                      : `${summary.errors} invalid`
+                  }
+                />
+              </Stack>
+            </Stack>
+
+            <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+              {Object.entries(summary.byType).map(([type, count]) => (
+                <Chip
+                  key={type}
+                  size="small"
+                  variant="outlined"
+                  label={`${QUESTION_TYPE_LABELS[type as QuestionType] ?? type}: ${count}`}
+                />
+              ))}
+            </Stack>
+
+            {publishError && (
+              <Alert severity="error" sx={{ mt: 2, whiteSpace: 'pre-wrap' }}>
+                <AlertTitle>Publish blocked</AlertTitle>
+                {publishError}
+              </Alert>
+            )}
+
+            <Divider sx={{ my: 3 }} />
+
+            <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 2 }}>
+              Certification details
+            </Typography>
+            <Stack spacing={2}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <TextField
+                  label="Certification ID"
+                  fullWidth
+                  size="small"
+                  value={cert.id}
+                  onChange={(e) => updateCertField('id', e.target.value)}
+                  helperText="Used as the Firestore document ID."
+                />
+                <TextField
+                  label="Provider"
+                  fullWidth
+                  size="small"
+                  value={cert.provider}
+                  onChange={(e) => updateCertField('provider', e.target.value)}
+                  placeholder="AWS, Microsoft, Google ..."
+                />
+              </Stack>
+              <TextField
+                label="Title"
+                fullWidth
+                size="small"
+                value={cert.title}
+                onChange={(e) => updateCertField('title', e.target.value)}
+              />
+              <TextField
+                label="Description"
+                fullWidth
+                multiline
+                minRows={2}
+                value={cert.description}
+                onChange={(e) => updateCertField('description', e.target.value)}
+              />
+              <TextField
+                label="Image URL (optional)"
+                fullWidth
+                size="small"
+                value={cert.imageUrl ?? ''}
+                onChange={(e) => updateCertField('imageUrl', e.target.value)}
+                placeholder="https://..."
+              />
+            </Stack>
+          </Paper>
+
+          <Paper sx={{ p: { xs: 2, sm: 3 } }}>
+            <Stack
+              direction="row"
+              spacing={2}
+              sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}
+            >
+              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                Sections &amp; questions
+              </Typography>
+              <Button startIcon={<Add />} variant="outlined" onClick={addSection}>
+                Add section
+              </Button>
+            </Stack>
+
+            {cert.sections.length === 0 ? (
+              <Alert severity="info">
+                No sections yet. Add a section to begin editing questions.
+              </Alert>
+            ) : (
+              cert.sections.map((section, idx) => (
+                <SectionEditor
+                  key={section.id}
+                  section={section}
+                  validations={validations}
+                  expanded={expandedSection === section.id}
+                  onToggle={() =>
+                    setExpandedSection((curr) => (curr === section.id ? null : section.id))
+                  }
+                  onChange={(next) => updateSection(idx, next)}
+                  onDelete={() => deleteSection(idx)}
+                />
+              ))
+            )}
+          </Paper>
+
+          <Paper sx={{ p: { xs: 2, sm: 3 }, position: 'sticky', bottom: 16 }}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={2}
+              sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}
+            >
+              <Typography variant="body2" color="text.secondary">
+                {canPublish
+                  ? 'Looks good — ready to publish.'
+                  : 'Fix all validation errors above to enable publish.'}
+              </Typography>
+              <Stack direction="row" spacing={2}>
+                <Button
+                  variant="text"
+                  startIcon={<RestartAlt />}
+                  onClick={handleDiscard}
+                  disabled={publishing}
+                >
+                  Discard
+                </Button>
+                <Tooltip
+                  title={
+                    canPublish
+                      ? 'Publish to Firestore'
+                      : 'Resolve all validation errors first'
+                  }
+                >
+                  <span>
+                    <Button
+                      variant="contained"
+                      color="primary"
+                      startIcon={
+                        publishing ? (
+                          <CircularProgress size={18} color="inherit" />
+                        ) : (
+                          <Publish />
+                        )
+                      }
+                      onClick={handlePublish}
+                      disabled={!canPublish || publishing}
+                    >
+                      Publish certification
+                    </Button>
+                  </span>
+                </Tooltip>
+              </Stack>
+            </Stack>
+          </Paper>
+        </Stack>
+      )}
+
+      {activeStep === 2 && (
+        <Paper sx={{ p: { xs: 3, sm: 4 }, textAlign: 'center' }}>
+          <CheckCircle color="success" sx={{ fontSize: 64, mb: 1 }} />
+          <Typography variant="h5" sx={{ fontWeight: 'bold', mb: 1 }}>
+            Published
+          </Typography>
+          {successMessage && (
+            <Typography color="text.secondary" sx={{ mb: 3 }}>
+              {successMessage}
+            </Typography>
+          )}
           <Button
             variant="contained"
-            color="primary"
-            startIcon={loading ? <CircularProgress size={20} color="inherit" /> : <Upload />}
-            onClick={() => fileInputRef.current?.click()}
-            disabled={loading}
+            startIcon={<RestartAlt />}
+            onClick={handleDiscard}
           >
-            Upload JSON
+            Import another
           </Button>
-
-          <Button
-            variant="outlined"
-            startIcon={<Download />}
-            onClick={handleDownloadTemplate}
-          >
-            Download Template
-          </Button>
-        </Stack>
-      </Paper>
+        </Paper>
+      )}
     </Box>
   );
 };
