@@ -54,6 +54,10 @@ export interface Attempt {
   score?: number;
   status: 'in-progress' | 'completed';
   answers: Record<string, any>;
+  /** Milliseconds spent on each question, keyed by question id. Optional for backwards compatibility. */
+  timePerQuestion?: Record<string, number>;
+  /** Configured exam duration in minutes (exam mode). Optional for backwards compatibility. */
+  durationMinutes?: number;
 }
 
 export interface Bookmark {

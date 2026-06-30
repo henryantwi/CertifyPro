@@ -1,29 +1,106 @@
-import { useState, useEffect } from 'react';
-import { Box, Typography, Button, Paper, CircularProgress, Stack, Drawer, List, ListItem, ListItemButton, Divider, IconButton, FormControl, RadioGroup, FormControlLabel, Radio, Dialog, DialogTitle, DialogContent, DialogActions, LinearProgress } from '@mui/material';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import {
+  Box,
+  Typography,
+  Button,
+  Paper,
+  CircularProgress,
+  Stack,
+  Drawer,
+  List,
+  ListItem,
+  ListItemButton,
+  Divider,
+  IconButton,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  LinearProgress,
+  Chip,
+  TextField,
+  Snackbar,
+  Alert,
+  Backdrop,
+  type AlertColor,
+} from '@mui/material';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Flag,
+  Close,
+  BookmarkBorder,
+  Bookmark,
+  CheckCircleOutlined,
+  Speed,
+  Star,
+  Quiz as QuizIcon,
+  HourglassEmpty,
+} from '@mui/icons-material';
 import { useQuery } from '@tanstack/react-query';
 import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { Question } from '../types';
 import { useParams, useNavigate } from 'react-router';
-import { ChevronLeft, ChevronRight, Flag, Close, ArrowBack, AccessTime, BookmarkBorder, Bookmark } from '@mui/icons-material';
 import { useBookmarks } from '../hooks/useBookmarks';
 import { ResultsReview } from '../components/results/ResultsReview';
 import { calculateScore } from '../lib/scoring';
 import { QuestionRenderer } from '../components/questions/QuestionRenderer';
 import { useAuth } from '../firebase/auth';
+import { ExamTimer } from '../components/exam/ExamTimer';
 import Confetti from 'react-confetti';
 
 type ExamPhase = 'setup' | 'running' | 'review' | 'results';
+type NumQuestionsSelection = number | 'all';
+
+const DURATION_PRESETS = [30, 45, 60, 90, 120, 150, 180];
+const QUESTION_PRESETS = [10, 20, 50];
+const MIN_DURATION = 1;
+const MAX_DURATION = 300;
+const WARNING_THRESHOLDS_MIN = [10, 5, 1];
+
+const storageKey = (certId: string) => `exam-start-${certId}`;
+
+const computeRecommendedMinutes = (numQuestions: number): number => {
+  if (numQuestions <= 0) return 30;
+  const raw = Math.ceil((numQuestions * 1.5) / 15) * 15;
+  return Math.min(MAX_DURATION, Math.max(15, raw));
+};
+
+const sampleN = <T,>(arr: T[], n: number): T[] => {
+  if (n >= arr.length) return [...arr];
+  const result = [...arr];
+  for (let i = 0; i < n; i++) {
+    const j = i + Math.floor(Math.random() * (result.length - i));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result.slice(0, n);
+};
+
+interface PersistedExam {
+  startEpochMs: number;
+  totalDurationMs: number;
+  questionIds: string[];
+}
 
 export const ExamSession = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  
+
+  // ----- Setup state -----
   const [phase, setPhase] = useState<ExamPhase>('setup');
   const [durationMinutes, setDurationMinutes] = useState<number>(60);
-  const [timeRemaining, setTimeRemaining] = useState<number>(0); // in seconds
-  
+  const [numQuestionsSelection, setNumQuestionsSelection] = useState<NumQuestionsSelection>('all');
+
+  // ----- Running state -----
+  const [examQuestions, setExamQuestions] = useState<Question[]>([]);
+  const [startEpochMs, setStartEpochMs] = useState<number | null>(null);
+  const [totalDurationMs, setTotalDurationMs] = useState<number>(0);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [submitting, setSubmitting] = useState<boolean>(false);
+
+  // ----- UI state -----
   const { isBookmarked, toggleBookmark } = useBookmarks(id || '');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, any>>({});
@@ -31,102 +108,507 @@ export const ExamSession = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [score, setScore] = useState<number>(0);
 
+  // ----- Per-question timing (ref is source of truth, state mirrors for re-render) -----
+  const [timePerQuestion, setTimePerQuestion] = useState<Record<string, number>>({});
+  const timePerQuestionRef = useRef<Record<string, number>>({});
+
+  // ----- Internal refs -----
+  const lastTickRef = useRef<number>(Date.now());
+  const currentIndexRef = useRef<number>(0);
+  const prevIndexRef = useRef<number>(0);
+  const examQuestionsRef = useRef<Question[]>([]);
+  const firedWarningsRef = useRef<Set<number>>(new Set());
+  const restoreCheckedRef = useRef<boolean>(false);
+
+  // ----- Snackbar -----
+  const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: AlertColor }>({
+    open: false,
+    message: '',
+    severity: 'warning',
+  });
+
+  // Keep refs in sync with state
+  useEffect(() => {
+    currentIndexRef.current = currentIndex;
+  }, [currentIndex]);
+  useEffect(() => {
+    examQuestionsRef.current = examQuestions;
+  }, [examQuestions]);
+
+  // ----- Data -----
   const { data: questions, isLoading } = useQuery({
     queryKey: ['questions', id],
     queryFn: async () => {
-      if (!id) return [];
+      if (!id) return [] as Question[];
       const q = query(collection(db, 'questions'), where('certificationId', '==', id));
       const querySnapshot = await getDocs(q);
       return querySnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Question));
-    }
+    },
   });
 
-  // Timer logic
-  useEffect(() => {
-    let interval: any;
-    if (phase === 'running' && timeRemaining > 0) {
-      interval = setInterval(() => {
-        setTimeRemaining(prev => {
-          if (prev <= 1) {
-            handleFinishExam();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [phase, timeRemaining]);
+  const totalQuestions = questions?.length ?? 0;
 
-  if (isLoading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 4, height: '100vh', alignItems: 'center' }}><CircularProgress /></Box>;
-  if (!questions || questions.length === 0) return <Typography color="error" sx={{ p: 4 }}>No questions found for this certification.</Typography>;
+  // ----- Derived setup values -----
+  const recommendedMinutes = useMemo(
+    () => computeRecommendedMinutes(totalQuestions),
+    [totalQuestions]
+  );
+  const plannedQuestionCount = useMemo(() => {
+    if (numQuestionsSelection === 'all') return totalQuestions;
+    return Math.min(totalQuestions, numQuestionsSelection);
+  }, [numQuestionsSelection, totalQuestions]);
+  const secondsPerQuestion = useMemo(() => {
+    if (plannedQuestionCount <= 0) return 0;
+    return Math.round((durationMinutes * 60) / plannedQuestionCount);
+  }, [durationMinutes, plannedQuestionCount]);
+  const availableQuestionPresets = useMemo(
+    () => QUESTION_PRESETS.filter(n => n < totalQuestions),
+    [totalQuestions]
+  );
+
+  // ----- Helpers -----
+  const addTime = useCallback((qid: string, ms: number) => {
+    const next = {
+      ...timePerQuestionRef.current,
+      [qid]: (timePerQuestionRef.current[qid] || 0) + ms,
+    };
+    timePerQuestionRef.current = next;
+    setTimePerQuestion(next);
+  }, []);
+
+  const commitCurrentQuestionTime = useCallback(() => {
+    const q = examQuestionsRef.current[currentIndexRef.current];
+    if (!q) return;
+    const delta = Date.now() - lastTickRef.current;
+    if (delta > 0) addTime(q.id, delta);
+    lastTickRef.current = Date.now();
+  }, [addTime]);
+
+  const resetExamState = useCallback(() => {
+    setExamQuestions([]);
+    setStartEpochMs(null);
+    setTotalDurationMs(0);
+    setAnswers({});
+    setFlagged({});
+    setCurrentIndex(0);
+    setScore(0);
+    setSubmitting(false);
+    setTimePerQuestion({});
+    timePerQuestionRef.current = {};
+    firedWarningsRef.current = new Set();
+    prevIndexRef.current = 0;
+    lastTickRef.current = Date.now();
+  }, []);
+
+  const finishExam = useCallback(
+    async (auto: boolean) => {
+      commitCurrentQuestionTime();
+      const finalScore = calculateScore(examQuestionsRef.current, answers);
+      setScore(finalScore);
+      if (id) sessionStorage.removeItem(storageKey(id));
+      if (user && id) {
+        try {
+          const startIso = startEpochMs
+            ? new Date(startEpochMs).toISOString()
+            : new Date().toISOString();
+          await addDoc(collection(db, 'attempts'), {
+            userId: user.uid,
+            certificationId: id,
+            mode: 'exam',
+            startTime: startIso,
+            endTime: new Date().toISOString(),
+            score: finalScore,
+            status: 'completed',
+            answers,
+            timePerQuestion: timePerQuestionRef.current,
+            durationMinutes,
+            autoSubmitted: auto,
+          });
+        } catch (err) {
+          console.error('Failed to save attempt', err);
+        }
+      }
+      setSubmitting(false);
+      setPhase('results');
+    },
+    [answers, commitCurrentQuestionTime, durationMinutes, id, startEpochMs, user]
+  );
+
+  const handleTimeUp = useCallback(() => {
+    setSubmitting(true);
+    commitCurrentQuestionTime();
+    window.setTimeout(() => {
+      void finishExam(true);
+    }, 1200);
+  }, [commitCurrentQuestionTime, finishExam]);
+
+  // ----- Effects -----
+
+  // Restore in-progress exam from sessionStorage (once questions load).
+  useEffect(() => {
+    if (restoreCheckedRef.current) return;
+    if (!id || !questions) return;
+    restoreCheckedRef.current = true;
+    const raw = sessionStorage.getItem(storageKey(id));
+    if (!raw) return;
+    let parsed: PersistedExam | null = null;
+    try {
+      parsed = JSON.parse(raw) as PersistedExam;
+    } catch {
+      sessionStorage.removeItem(storageKey(id));
+      return;
+    }
+    if (
+      !parsed ||
+      typeof parsed.startEpochMs !== 'number' ||
+      typeof parsed.totalDurationMs !== 'number' ||
+      !Array.isArray(parsed.questionIds)
+    ) {
+      sessionStorage.removeItem(storageKey(id));
+      return;
+    }
+    const remaining = parsed.totalDurationMs - (Date.now() - parsed.startEpochMs);
+    if (remaining <= 0) {
+      sessionStorage.removeItem(storageKey(id));
+      return;
+    }
+    const byId = new Map(questions.map(q => [q.id, q]));
+    const restored = parsed.questionIds
+      .map(qid => byId.get(qid))
+      .filter((q): q is Question => Boolean(q));
+    if (restored.length === 0) {
+      sessionStorage.removeItem(storageKey(id));
+      return;
+    }
+    timePerQuestionRef.current = {};
+    setTimePerQuestion({});
+    firedWarningsRef.current = new Set();
+    setExamQuestions(restored);
+    setStartEpochMs(parsed.startEpochMs);
+    setTotalDurationMs(parsed.totalDurationMs);
+    setDurationMinutes(Math.round(parsed.totalDurationMs / 60000));
+    setNumQuestionsSelection(restored.length === totalQuestions ? 'all' : restored.length);
+    setCurrentIndex(0);
+    setNowMs(Date.now());
+    lastTickRef.current = Date.now();
+    setPhase('running');
+  }, [id, questions, totalQuestions]);
+
+  // Clear persisted exam when not actively running.
+  useEffect(() => {
+    if (!id) return;
+    if (phase === 'setup' || phase === 'results') {
+      sessionStorage.removeItem(storageKey(id));
+    }
+  }, [phase, id]);
+
+  // Clear on unmount too.
+  useEffect(() => {
+    return () => {
+      if (id) sessionStorage.removeItem(storageKey(id));
+    };
+  }, [id]);
+
+  // Commit elapsed time on the previous question whenever navigation occurs.
+  useEffect(() => {
+    if (phase !== 'running') {
+      prevIndexRef.current = currentIndex;
+      return;
+    }
+    const prevIdx = prevIndexRef.current;
+    if (prevIdx === currentIndex) return;
+    const prevQ = examQuestionsRef.current[prevIdx];
+    const nowT = Date.now();
+    if (prevQ) {
+      const delta = nowT - lastTickRef.current;
+      if (delta > 0) addTime(prevQ.id, delta);
+    }
+    lastTickRef.current = nowT;
+    prevIndexRef.current = currentIndex;
+  }, [currentIndex, phase, addTime]);
+
+  // Main 1Hz ticker — uses Date.now() deltas so backgrounded tabs catch up accurately.
+  useEffect(() => {
+    if (phase !== 'running' || startEpochMs === null || submitting) return;
+    lastTickRef.current = Date.now();
+    const interval = window.setInterval(() => {
+      const tickNow = Date.now();
+      const delta = tickNow - lastTickRef.current;
+      lastTickRef.current = tickNow;
+      setNowMs(tickNow);
+
+      const q = examQuestionsRef.current[currentIndexRef.current];
+      if (q && delta > 0) addTime(q.id, delta);
+
+      const remaining = totalDurationMs - (tickNow - startEpochMs);
+      const remainingMin = remaining / 60000;
+
+      for (const threshold of WARNING_THRESHOLDS_MIN) {
+        if (
+          remainingMin > 0 &&
+          remainingMin <= threshold &&
+          !firedWarningsRef.current.has(threshold)
+        ) {
+          firedWarningsRef.current.add(threshold);
+          setSnackbar({
+            open: true,
+            message: `${threshold} minute${threshold === 1 ? '' : 's'} remaining`,
+            severity: threshold === 1 ? 'error' : 'warning',
+          });
+        }
+      }
+
+      if (remaining <= 0) {
+        window.clearInterval(interval);
+        handleTimeUp();
+      }
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [phase, startEpochMs, totalDurationMs, submitting, addTime, handleTimeUp]);
+
+  // ----- Handlers -----
+  const handleSelectPreset = (minutes: number) => setDurationMinutes(minutes);
+
+  const handleCustomDurationChange = (raw: string) => {
+    if (raw === '') {
+      setDurationMinutes(MIN_DURATION);
+      return;
+    }
+    const n = Number(raw);
+    if (Number.isNaN(n)) return;
+    const clamped = Math.max(MIN_DURATION, Math.min(MAX_DURATION, Math.floor(n)));
+    setDurationMinutes(clamped);
+  };
 
   const startExam = () => {
-    setTimeRemaining(durationMinutes * 60);
+    if (!questions || questions.length === 0) return;
+    const desiredCount =
+      numQuestionsSelection === 'all'
+        ? totalQuestions
+        : Math.min(totalQuestions, numQuestionsSelection);
+    if (desiredCount <= 0) return;
+    const sampled = sampleN(questions, desiredCount);
+    const start = Date.now();
+    const totalMs = durationMinutes * 60 * 1000;
+
+    resetExamState();
+    setExamQuestions(sampled);
+    setStartEpochMs(start);
+    setTotalDurationMs(totalMs);
+    setNowMs(start);
+    lastTickRef.current = start;
+
+    if (id) {
+      const payload: PersistedExam = {
+        startEpochMs: start,
+        totalDurationMs: totalMs,
+        questionIds: sampled.map(q => q.id),
+      };
+      sessionStorage.setItem(storageKey(id), JSON.stringify(payload));
+    }
+
     setPhase('running');
   };
 
-  const handleFinishExam = async () => {
-    const finalScore = calculateScore(questions, answers);
-    setScore(finalScore);
-    setPhase('results');
-
-    // Save attempt if user is signed in
-    if (user && id) {
-      try {
-        await addDoc(collection(db, 'attempts'), {
-          userId: user.uid,
-          certificationId: id,
-          mode: 'exam',
-          startTime: new Date().toISOString(), // In real app, store at start
-          endTime: new Date().toISOString(),
-          score: finalScore,
-          status: 'completed',
-          answers: answers
-        });
-      } catch (err) {
-        console.error("Failed to save attempt", err);
-      }
-    }
+  const handleManualSubmit = () => {
+    void finishExam(false);
   };
 
-  const formatTime = (seconds: number) => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = seconds % 60;
-    if (h > 0) return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
-    return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  const handleReturnToSetup = () => {
+    if (id) sessionStorage.removeItem(storageKey(id));
+    resetExamState();
+    setPhase('setup');
   };
 
-  // 1. Setup Phase
+  // Silence unused warning — `timePerQuestion` state exists so the UI can react when needed.
+  void timePerQuestion;
+
+  // ----- Render gates -----
+  if (isLoading) {
+    return (
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          p: 4,
+          height: '100vh',
+          alignItems: 'center',
+        }}
+      >
+        <CircularProgress />
+      </Box>
+    );
+  }
+  if (!questions || questions.length === 0) {
+    return (
+      <Typography color="error" sx={{ p: 4 }}>
+        No questions found for this certification.
+      </Typography>
+    );
+  }
+
+  // ----- Setup phase -----
   if (phase === 'setup') {
     return (
-      <Box sx={{ p: 4, maxWidth: 600, mx: 'auto', mt: 8 }}>
-        <Paper sx={{ p: 4 }}>
-          <Typography variant="h4" fontWeight="bold" gutterBottom>Exam Setup</Typography>
-          <Typography color="text.secondary" mb={4}>
-            You are about to start a simulated exam. The timer cannot be paused.
+      <Box sx={{ p: 4, maxWidth: 720, mx: 'auto', mt: 6 }}>
+        <Paper sx={{ p: 4 }} elevation={2}>
+          <Typography variant="h4" fontWeight={700} gutterBottom>
+            Exam Setup
+          </Typography>
+          <Typography color="text.secondary" sx={{ mb: 3 }}>
+            Configure your simulated exam. Once you start, the timer runs continuously and cannot
+            be paused.
           </Typography>
 
-          <Typography variant="subtitle1" fontWeight="bold" mb={2}>Select Duration</Typography>
-          <FormControl component="fieldset" sx={{ mb: 4 }}>
-            <RadioGroup
-              value={durationMinutes}
-              onChange={(e) => setDurationMinutes(Number(e.target.value))}
+          {/* Summary card */}
+          <Paper variant="outlined" sx={{ p: 2.5, mb: 3, bgcolor: 'background.default' }}>
+            <Stack
+              direction="row"
+              spacing={3}
+              sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 2, mb: 2 }}
             >
-              <FormControlLabel value={45} control={<Radio />} label="45 Minutes" />
-              <FormControlLabel value={60} control={<Radio />} label="60 Minutes" />
-              <FormControlLabel value={90} control={<Radio />} label="90 Minutes" />
-              <FormControlLabel value={120} control={<Radio />} label="120 Minutes" />
-              <FormControlLabel value={180} control={<Radio />} label="180 Minutes" />
-            </RadioGroup>
-          </FormControl>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <QuizIcon color="primary" />
+                <Box>
+                  <Typography variant="body2" color="text.secondary">
+                    Total available
+                  </Typography>
+                  <Typography variant="h6" fontWeight={700}>
+                    {totalQuestions} question{totalQuestions === 1 ? '' : 's'}
+                  </Typography>
+                </Box>
+              </Stack>
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <HourglassEmpty color="primary" />
+                <Box>
+                  <Typography variant="body2" color="text.secondary">
+                    Mode
+                  </Typography>
+                  <Typography variant="h6" fontWeight={700}>
+                    Exam simulation
+                  </Typography>
+                </Box>
+              </Stack>
+            </Stack>
+            <Divider sx={{ my: 1.5 }} />
+            <Stack spacing={0.75}>
+              {[
+                'Timer runs continuously — no pause once started',
+                'Auto-submits when the clock reaches zero',
+                'Warnings at 10, 5, and 1 minutes remaining',
+                'Time spent on each question is tracked',
+              ].map(text => (
+                <Stack key={text} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                  <CheckCircleOutlined fontSize="small" color="success" />
+                  <Typography variant="body2">{text}</Typography>
+                </Stack>
+              ))}
+            </Stack>
+          </Paper>
+
+          {/* Number of questions picker */}
+          <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>
+            Number of questions
+          </Typography>
+          <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1, mb: 1 }}>
+            {availableQuestionPresets.map(n => (
+              <Chip
+                key={n}
+                label={`${n}`}
+                onClick={() => setNumQuestionsSelection(n)}
+                color={numQuestionsSelection === n ? 'primary' : 'default'}
+                variant={numQuestionsSelection === n ? 'filled' : 'outlined'}
+                clickable
+              />
+            ))}
+            <Chip
+              label={`All (${totalQuestions})`}
+              onClick={() => setNumQuestionsSelection('all')}
+              color={numQuestionsSelection === 'all' ? 'primary' : 'default'}
+              variant={numQuestionsSelection === 'all' ? 'filled' : 'outlined'}
+              clickable
+            />
+          </Stack>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 3 }}>
+            {numQuestionsSelection === 'all' || plannedQuestionCount === totalQuestions
+              ? `Using all ${totalQuestions} questions.`
+              : `${plannedQuestionCount} questions will be randomly sampled at start.`}
+          </Typography>
+
+          {/* Duration picker */}
+          <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>
+            Duration
+          </Typography>
+          <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1, mb: 2 }}>
+            {DURATION_PRESETS.map(min => {
+              const isSelected = durationMinutes === min;
+              const isRecommended = min === recommendedMinutes;
+              return (
+                <Chip
+                  key={min}
+                  icon={isRecommended ? <Star sx={{ fontSize: 16 }} /> : undefined}
+                  label={isRecommended ? `${min} min · Recommended` : `${min} min`}
+                  onClick={() => handleSelectPreset(min)}
+                  color={isSelected ? 'primary' : isRecommended ? 'secondary' : 'default'}
+                  variant={isSelected ? 'filled' : 'outlined'}
+                  clickable
+                  sx={{ fontWeight: isRecommended ? 600 : undefined }}
+                />
+              );
+            })}
+          </Stack>
+          <Stack
+            direction="row"
+            spacing={2}
+            sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1, mb: 1 }}
+          >
+            <TextField
+              type="number"
+              label="Custom (minutes)"
+              value={durationMinutes}
+              onChange={e => handleCustomDurationChange(e.target.value)}
+              size="small"
+              slotProps={{
+                htmlInput: { min: MIN_DURATION, max: MAX_DURATION, step: 1 },
+              }}
+              sx={{ maxWidth: 200 }}
+              helperText={`Between ${MIN_DURATION} and ${MAX_DURATION} minutes`}
+            />
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', color: 'text.secondary' }}>
+              <Speed fontSize="small" />
+              <Typography variant="body2">
+                {plannedQuestionCount > 0
+                  ? `≈ ${secondsPerQuestion} seconds per question`
+                  : 'Pick a question count'}
+              </Typography>
+            </Stack>
+          </Stack>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 3 }}>
+            Recommended for {plannedQuestionCount > 0 ? plannedQuestionCount : totalQuestions}{' '}
+            question{plannedQuestionCount === 1 ? '' : 's'}:{' '}
+            <Box component="span" sx={{ fontWeight: 700 }}>
+              {computeRecommendedMinutes(plannedQuestionCount || totalQuestions)} min
+            </Box>{' '}
+            (≈1.5 min/question, rounded up to 15 min).
+          </Typography>
 
           <Stack direction="row" spacing={2}>
-            <Button variant="contained" color="primary" size="large" onClick={startExam} fullWidth>
+            <Button
+              variant="contained"
+              color="primary"
+              size="large"
+              onClick={startExam}
+              fullWidth
+              disabled={plannedQuestionCount === 0}
+            >
               Start Exam
             </Button>
-            <Button variant="outlined" size="large" onClick={() => navigate(`/catalog/${id}`)} fullWidth>
+            <Button
+              variant="outlined"
+              size="large"
+              onClick={() => navigate(`/catalog/${id}`)}
+              fullWidth
+            >
               Cancel
             </Button>
           </Stack>
@@ -135,46 +617,80 @@ export const ExamSession = () => {
     );
   }
 
-  // 4. Results Phase
+  // ----- Results phase -----
   if (phase === 'results') {
     return (
       <Box sx={{ p: 4, maxWidth: 900, mx: 'auto', mt: 4, pb: 8 }}>
         {score >= 80 && <Confetti recycle={false} numberOfPieces={500} />}
         <ResultsReview
-          questions={questions}
+          questions={examQuestions}
           answers={answers}
           score={score}
           mode="exam"
           certificationId={id || ''}
-          onReturnToStart={() => { setPhase('setup'); setAnswers({}); setFlagged({}); setCurrentIndex(0); }}
+          onReturnToStart={handleReturnToSetup}
           onGoToCatalog={() => navigate(`/catalog/${id}`)}
         />
       </Box>
     );
   }
 
-  // 2. Running & 3. Review Phase Shared Layout
-  const question = questions[currentIndex];
+  // ----- Running / review phase -----
+  const question = examQuestions[currentIndex];
+  if (!question) {
+    return (
+      <Typography color="error" sx={{ p: 4 }}>
+        No exam questions are loaded.
+      </Typography>
+    );
+  }
   const currentAnswer = answers[question.id];
 
-  const answeredCount = Object.keys(answers).filter(k => answers[k] !== undefined && answers[k] !== null && (Array.isArray(answers[k]) ? answers[k].length > 0 : answers[k] !== '')).length;
+  const answeredCount = Object.keys(answers).filter(k => {
+    const v = answers[k];
+    if (v === undefined || v === null) return false;
+    if (Array.isArray(v)) return v.length > 0;
+    return v !== '';
+  }).length;
+
+  const remainingMs =
+    startEpochMs !== null ? Math.max(0, totalDurationMs - (nowMs - startEpochMs)) : 0;
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1200, bgcolor: 'background.default' }}>
-      <Paper elevation={1} sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: 0 }}>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100vh',
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 1200,
+        bgcolor: 'background.default',
+      }}
+    >
+      <Paper
+        elevation={1}
+        sx={{
+          p: 2,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderRadius: 0,
+        }}
+      >
         <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-          <Typography variant="h6" fontWeight="bold">Exam Simulation</Typography>
+          <Typography variant="h6" fontWeight={700}>
+            Exam Simulation
+          </Typography>
         </Stack>
         <Stack direction="row" spacing={3} sx={{ alignItems: 'center' }}>
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', color: timeRemaining < 300 ? 'error.main' : 'text.primary' }}>
-            <AccessTime />
-            <Typography variant="h6" fontWeight="bold" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-              {formatTime(timeRemaining)}
-            </Typography>
-          </Stack>
+          <ExamTimer remainingMs={remainingMs} totalMs={totalDurationMs} />
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
             <Typography variant="body2" color="text.secondary">
-              Question {currentIndex + 1} of {questions.length}
+              Question {currentIndex + 1} of {examQuestions.length}
             </Typography>
             <Button variant="outlined" onClick={() => setDrawerOpen(true)}>
               Question Navigator
@@ -182,12 +698,23 @@ export const ExamSession = () => {
           </Stack>
         </Stack>
       </Paper>
-      <LinearProgress variant="determinate" value={((currentIndex + 1) / questions.length) * 100} sx={{ height: 4 }} />
+      <LinearProgress
+        variant="determinate"
+        value={((currentIndex + 1) / examQuestions.length) * 100}
+        sx={{ height: 4 }}
+      />
 
       <Box sx={{ display: 'flex', flexGrow: 1, overflow: 'hidden' }}>
-        <Box sx={{ flexGrow: 1, overflowY: 'auto', p: 4, display: 'flex', justifyContent: 'center' }}>
+        <Box
+          sx={{
+            flexGrow: 1,
+            overflowY: 'auto',
+            p: 4,
+            display: 'flex',
+            justifyContent: 'center',
+          }}
+        >
           <Box sx={{ maxWidth: 800, width: '100%' }}>
-            
             <Stack direction="row" sx={{ justifyContent: 'space-between', mb: 2 }}>
               <Box />
               <Stack direction="row" spacing={1}>
@@ -197,8 +724,10 @@ export const ExamSession = () => {
                 >
                   {isBookmarked(question.id) ? <Bookmark /> : <BookmarkBorder />}
                 </IconButton>
-                <IconButton 
-                  onClick={() => setFlagged(prev => ({ ...prev, [question.id]: !prev[question.id] }))} 
+                <IconButton
+                  onClick={() =>
+                    setFlagged(prev => ({ ...prev, [question.id]: !prev[question.id] }))
+                  }
                   color={flagged[question.id] ? 'error' : 'default'}
                 >
                   <Flag />
@@ -206,13 +735,12 @@ export const ExamSession = () => {
               </Stack>
             </Stack>
 
-            <QuestionRenderer 
+            <QuestionRenderer
               question={question}
               userAnswer={currentAnswer}
-              onChange={(ans) => setAnswers(prev => ({ ...prev, [question.id]: ans }))}
+              onChange={ans => setAnswers(prev => ({ ...prev, [question.id]: ans }))}
               disabled={phase !== 'running'}
             />
-
           </Box>
         </Box>
 
@@ -222,30 +750,57 @@ export const ExamSession = () => {
           onClose={() => setDrawerOpen(false)}
           sx={{ zIndex: 1300, '& .MuiDrawer-paper': { width: 320, p: 2 } }}
         >
-          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-            <Typography variant="h6" fontWeight="bold">Navigator</Typography>
-            <IconButton onClick={() => setDrawerOpen(false)}><Close /></IconButton>
+          <Stack
+            direction="row"
+            sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}
+          >
+            <Typography variant="h6" fontWeight={700}>
+              Navigator
+            </Typography>
+            <IconButton onClick={() => setDrawerOpen(false)}>
+              <Close />
+            </IconButton>
           </Stack>
           <Divider sx={{ mb: 2 }} />
           <List sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1 }}>
-            {questions.map((q, idx) => {
-              const hasAnswer = answers[q.id] !== undefined && (Array.isArray(answers[q.id]) ? answers[q.id].length > 0 : answers[q.id] !== '');
+            {examQuestions.map((q, idx) => {
+              const hasAnswer =
+                answers[q.id] !== undefined &&
+                (Array.isArray(answers[q.id]) ? answers[q.id].length > 0 : answers[q.id] !== '');
               return (
                 <ListItem key={q.id} disablePadding>
                   <ListItemButton
-                    onClick={() => { setCurrentIndex(idx); setDrawerOpen(false); }}
+                    onClick={() => {
+                      setCurrentIndex(idx);
+                      setDrawerOpen(false);
+                    }}
                     sx={{
                       justifyContent: 'center',
                       borderRadius: 1,
                       border: '1px solid',
                       borderColor: currentIndex === idx ? 'primary.main' : 'divider',
-                      bgcolor: currentIndex === idx ? 'primary.50' : hasAnswer ? 'grey.100' : 'transparent',
-                      position: 'relative'
+                      bgcolor:
+                        currentIndex === idx
+                          ? 'primary.50'
+                          : hasAnswer
+                            ? 'grey.100'
+                            : 'transparent',
+                      position: 'relative',
                     }}
                   >
                     <Typography>{idx + 1}</Typography>
                     {flagged[q.id] && (
-                      <Box sx={{ position: 'absolute', top: 2, right: 2, width: 8, height: 8, borderRadius: '50%', bgcolor: 'error.main' }} />
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          top: 2,
+                          right: 2,
+                          width: 8,
+                          height: 8,
+                          borderRadius: '50%',
+                          bgcolor: 'error.main',
+                        }}
+                      />
                     )}
                   </ListItemButton>
                 </ListItem>
@@ -255,10 +810,19 @@ export const ExamSession = () => {
         </Drawer>
       </Box>
 
-      <Paper elevation={4} sx={{ p: 2, display: 'flex', justifyContent: 'space-between', borderRadius: 0, zIndex: 2 }}>
-        <Button 
-          variant="outlined" 
-          startIcon={<ChevronLeft />} 
+      <Paper
+        elevation={4}
+        sx={{
+          p: 2,
+          display: 'flex',
+          justifyContent: 'space-between',
+          borderRadius: 0,
+          zIndex: 2,
+        }}
+      >
+        <Button
+          variant="outlined"
+          startIcon={<ChevronLeft />}
           disabled={currentIndex === 0}
           onClick={() => setCurrentIndex(currentIndex - 1)}
         >
@@ -267,20 +831,16 @@ export const ExamSession = () => {
 
         <Box />
 
-        {currentIndex < questions.length - 1 ? (
-          <Button 
-            variant="contained" 
+        {currentIndex < examQuestions.length - 1 ? (
+          <Button
+            variant="contained"
             endIcon={<ChevronRight />}
             onClick={() => setCurrentIndex(currentIndex + 1)}
           >
             Next
           </Button>
         ) : (
-          <Button 
-            variant="contained" 
-            color="error"
-            onClick={() => setPhase('review')}
-          >
+          <Button variant="contained" color="error" onClick={() => setPhase('review')}>
             Finish Exam
           </Button>
         )}
@@ -289,16 +849,52 @@ export const ExamSession = () => {
       <Dialog open={phase === 'review'} onClose={() => setPhase('running')}>
         <DialogTitle>Submit Exam?</DialogTitle>
         <DialogContent>
-          <Typography>You have answered {answeredCount} out of {questions.length} questions.</Typography>
-          {questions.length - answeredCount > 0 && (
-            <Typography color="error" mt={1}>You have {questions.length - answeredCount} unanswered questions.</Typography>
+          <Typography>
+            You have answered {answeredCount} out of {examQuestions.length} questions.
+          </Typography>
+          {examQuestions.length - answeredCount > 0 && (
+            <Typography color="error" sx={{ mt: 1 }}>
+              You have {examQuestions.length - answeredCount} unanswered questions.
+            </Typography>
           )}
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setPhase('running')}>Return to Exam</Button>
-          <Button onClick={handleFinishExam} variant="contained" color="error">Submit Final Answers</Button>
+          <Button onClick={handleManualSubmit} variant="contained" color="error">
+            Submit Final Answers
+          </Button>
         </DialogActions>
       </Dialog>
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={5000}
+        onClose={() => setSnackbar(prev => ({ ...prev, open: false }))}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        sx={{ zIndex: 2000 }}
+      >
+        <Alert
+          severity={snackbar.severity}
+          variant="filled"
+          onClose={() => setSnackbar(prev => ({ ...prev, open: false }))}
+          sx={{ width: '100%' }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
+
+      <Backdrop
+        open={submitting}
+        sx={{ zIndex: 2500, color: '#fff', flexDirection: 'column', gap: 2 }}
+      >
+        <CircularProgress color="inherit" />
+        <Typography variant="h6" fontWeight={700}>
+          Time's up — submitting your exam
+        </Typography>
+        <Typography variant="body2" sx={{ opacity: 0.85 }}>
+          Scoring your responses…
+        </Typography>
+      </Backdrop>
     </Box>
   );
 };
