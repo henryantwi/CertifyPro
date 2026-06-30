@@ -1,3 +1,4 @@
+import React from 'react';
 import { ThemeProvider, CssBaseline } from '@mui/material';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
@@ -7,7 +8,9 @@ import { FullPageLoader } from './components/ui/FullPageLoader';
 import { AppLayout } from './components/layout/AppLayout';
 import { LandingPage } from './pages/LandingPage';
 import { Login } from './pages/Login';
-import { Analytics, Bookmarks, Settings } from './pages/Placeholders';
+import { Settings } from './pages/Placeholders';
+import { AnalyticsPage } from './pages/AnalyticsPage';
+import { BookmarksPage } from './pages/BookmarksPage';
 import { AdminDashboard } from './pages/AdminDashboard';
 import { CertificationCatalog } from './pages/CertificationCatalog';
 import { CertificationDetails } from './pages/CertificationDetails';
@@ -17,7 +20,7 @@ import { Dashboard } from './pages/Dashboard';
 
 const queryClient = new QueryClient();
 
-const ProtectedRoute = ({ children, requireAdmin = false }: { children: JSX.Element, requireAdmin?: boolean }) => {
+const ProtectedRoute = ({ children, requireAdmin = false }: { children: React.ReactElement, requireAdmin?: boolean }) => {
   const { user, loading, isAdmin } = useAuth();
   
   if (loading) return <FullPageLoader />;
@@ -46,8 +49,8 @@ export default function App() {
               <Route element={<ProtectedRoute><AppLayout /></ProtectedRoute>}>
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/exam/:id" element={<ExamSession />} />
-                <Route path="/analytics" element={<Analytics />} />
-                <Route path="/bookmarks" element={<Bookmarks />} />
+                <Route path="/analytics" element={<AnalyticsPage />} />
+                <Route path="/bookmarks" element={<BookmarksPage />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/profile" element={<Settings />} />
                 

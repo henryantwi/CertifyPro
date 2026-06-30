@@ -1,29 +1,30 @@
-import { useState, useEffect } from 'react';
-import { Box, Typography, Button, Paper, CircularProgress, Stack, Drawer, List, ListItem, ListItemButton, ListItemText, Divider, IconButton, Alert, AlertTitle, LinearProgress } from '@mui/material';
+import { useState } from 'react';
+import { Box, Typography, Button, Paper, CircularProgress, Stack, Drawer, List, ListItem, ListItemButton, Divider, IconButton, Alert, AlertTitle, LinearProgress } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
-import { collection, query, where, getDocs, doc, setDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { Question } from '../types';
 import { useParams, useNavigate } from 'react-router';
-import { ChevronLeft, ChevronRight, BookmarkBorder, Bookmark, Flag, Close, ArrowBack, Check } from '@mui/icons-material';
+import { ChevronLeft, ChevronRight, BookmarkBorder, Bookmark, Flag, Close, ArrowBack } from '@mui/icons-material';
 import { QuestionRenderer } from '../components/questions/QuestionRenderer';
 import { useAuth } from '../firebase/auth';
 import Markdown from 'react-markdown';
 import Confetti from 'react-confetti';
+import { useBookmarks } from '../hooks/useBookmarks';
+import { ResultsReview } from '../components/results/ResultsReview';
 
 export const PracticeSession = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
   
+  const { isBookmarked, toggleBookmark } = useBookmarks(id || '');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
-  const [bookmarks, setBookmarks] = useState<Record<string, boolean>>({});
   const [flagged, setFlagged] = useState<Record<string, boolean>>({});
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showResults, setShowResults] = useState(false);
-  const [showReview, setShowReview] = useState(false);
   const [score, setScore] = useState(0);
 
   const { data: questions, isLoading } = useQuery({
@@ -92,10 +93,6 @@ export const PracticeSession = () => {
     if (currentIndex > 0) setCurrentIndex(currentIndex - 1);
   };
 
-  const toggleBookmark = () => {
-    setBookmarks(prev => ({ ...prev, [question.id]: !prev[question.id] }));
-  };
-
   const toggleFlag = () => {
     setFlagged(prev => ({ ...prev, [question.id]: !prev[question.id] }));
   };
@@ -140,62 +137,17 @@ export const PracticeSession = () => {
 
   if (showResults) {
     return (
-      <Box sx={{ p: 4, maxWidth: 800, mx: 'auto', mt: 4, pb: 8 }}>
+      <Box sx={{ p: 4, maxWidth: 900, mx: 'auto', mt: 4, pb: 8 }}>
         {score >= 80 && <Confetti recycle={false} numberOfPieces={500} />}
-        <Paper sx={{ p: 4, textAlign: 'center', mb: 4 }}>
-          <Typography variant="h3" fontWeight="bold" gutterBottom>Practice Completed</Typography>
-          <Typography variant="h1" color={score >= 70 ? 'success.main' : 'error.main'} fontWeight="bold" mb={2}>
-            {score}%
-          </Typography>
-          <Typography variant="h6" color="text.secondary" mb={4}>
-            {score >= 70 ? 'Great job!' : 'Keep practicing, you\'ll get it next time.'}
-          </Typography>
-          <Stack direction="row" spacing={2} justifyContent="center">
-            <Button variant="outlined" onClick={() => setShowReview(!showReview)}>
-              {showReview ? 'Hide Answers' : 'Review Answers'}
-            </Button>
-            <Button variant="contained" onClick={() => navigate(`/catalog/${id}`)}>Return to Catalog</Button>
-          </Stack>
-        </Paper>
-
-        {showReview && (
-          <Box>
-            <Typography variant="h5" fontWeight="bold" mb={3}>Review Answers</Typography>
-            {questions?.map((q, index) => {
-              const userAnswer = answers[q.id];
-          let isCorrect = false;
-          if (q.type === 'single-choice' || q.type === 'true-false') {
-            isCorrect = userAnswer === q.correctAnswer;
-          } else if (q.type === 'multiple-choice') {
-            const correctArr = Array.isArray(q.correctAnswer) ? q.correctAnswer : [];
-            const answerArr = Array.isArray(userAnswer) ? userAnswer : [];
-            isCorrect = correctArr.length === answerArr.length && correctArr.every(val => answerArr.includes(val));
-          }
-          return (
-            <Paper key={q.id} sx={{ p: 3, mb: 3 }}>
-              <Typography variant="subtitle2" color="text.secondary" gutterBottom>Question {index + 1}</Typography>
-              <QuestionRenderer 
-                question={q} 
-                userAnswer={userAnswer} 
-                onChange={() => {}} 
-                disabled 
-              />
-              <Box sx={{ mt: 3, p: 2, borderRadius: 1, bgcolor: isCorrect ? 'success.50' : 'error.50', border: '1px solid', borderColor: isCorrect ? 'success.main' : 'error.main' }}>
-                <Typography variant="subtitle1" fontWeight="bold" color={isCorrect ? 'success.main' : 'error.main'}>
-                  {isCorrect ? 'Correct' : 'Incorrect'}
-                </Typography>
-                {!isCorrect && (
-                  <Typography variant="body2" sx={{ mt: 1, fontWeight: 'bold' }}>
-                    Correct Answer: {Array.isArray(q.correctAnswer) ? q.correctAnswer.join(', ') : String(q.correctAnswer)}
-                  </Typography>
-                )}
-                <Typography variant="body2" sx={{ mt: 1 }}>{q.explanation}</Typography>
-              </Box>
-            </Paper>
-          );
-        })}
-          </Box>
-        )}
+        <ResultsReview
+          questions={questions}
+          answers={answers}
+          score={score}
+          mode="practice"
+          certificationId={id || ''}
+          onReturnToStart={() => { setShowResults(false); setAnswers({}); setRevealed({}); setCurrentIndex(0); }}
+          onGoToCatalog={() => navigate(`/catalog/${id}`)}
+        />
       </Box>
     );
   }
@@ -231,8 +183,8 @@ export const PracticeSession = () => {
             <Stack direction="row" sx={{ justifyContent: 'space-between', mb: 2 }}>
               <Typography variant="overline" color="text.secondary">ID: {question.id}</Typography>
               <Stack direction="row" spacing={1}>
-                <IconButton onClick={toggleBookmark} color={bookmarks[question.id] ? 'primary' : 'default'}>
-                  {bookmarks[question.id] ? <Bookmark /> : <BookmarkBorder />}
+                <IconButton onClick={() => toggleBookmark(question.id)} color={isBookmarked(question.id) ? 'primary' : 'default'}>
+                  {isBookmarked(question.id) ? <Bookmark /> : <BookmarkBorder />}
                 </IconButton>
                 <IconButton onClick={toggleFlag} color={flagged[question.id] ? 'error' : 'default'}>
                   <Flag />

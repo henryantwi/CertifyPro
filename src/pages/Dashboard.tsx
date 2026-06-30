@@ -17,7 +17,7 @@ export const Dashboard = () => {
       const q = query(collection(db, 'attempts'), where('userId', '==', user.uid));
       const querySnapshot = await getDocs(q);
       const docs = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Attempt));
-      docs.sort((a, b) => b.startTime - a.startTime);
+      docs.sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
       return docs.slice(0, 10);
     },
     enabled: !!user,

@@ -21,7 +21,6 @@ export const CertificationCatalog = () => {
           provider: 'AWS',
           title: 'AWS Certified Solutions Architect - Associate (Demo)',
           description: 'Validate your expertise in designing distributed systems on AWS. This is a demo certification.',
-          sections: [],
           imageUrl: '',
           isPublished: true
         });

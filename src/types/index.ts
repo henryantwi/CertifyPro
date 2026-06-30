@@ -55,3 +55,12 @@ export interface Attempt {
   status: 'in-progress' | 'completed';
   answers: Record<string, any>;
 }
+
+export interface Bookmark {
+  id: string;
+  userId: string;
+  questionId: string;
+  certificationId: string;
+  createdAt: string;
+  notes?: string;
+}

@@ -20,7 +20,7 @@ const questionSchema = z.object({
   ]),
   content: z.string().min(1, "Question content is required"),
   options: z.any().optional(),
-  correctAnswer: z.any({ required_error: "Correct answer is required" }),
+  correctAnswer: z.any(),
   explanation: z.string().min(1, "Explanation is required"),
   imageUrl: z.string().url().optional(),
 });
@@ -97,7 +97,7 @@ export const AdminDashboard = () => {
       const result = certificationSchema.safeParse(json);
       
       if (!result.success) {
-        const errors = result.error.errors.map(err => `${err.path.join('.')}: ${err.message}`).join(', ');
+        const errors = result.error.issues.map(err => `${err.path.join('.')}: ${err.message}`).join(', ');
         throw new Error(`Validation Error: ${errors}`);
       }
 
