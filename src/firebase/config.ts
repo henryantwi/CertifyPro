@@ -17,9 +17,6 @@ const firestoreDatabaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID;
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-// #region agent log
-fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'B',location:'config.ts:21',message:'Firestore init config',data:{projectId:firebaseConfig.projectId,firestoreDatabaseId,usingNonDefaultDb:!!(firestoreDatabaseId && firestoreDatabaseId !== '(default)')},timestamp:Date.now()})}).catch(()=>{});
-// #endregion
 export const db =
   firestoreDatabaseId && firestoreDatabaseId !== '(default)'
     ? getFirestore(app, firestoreDatabaseId)

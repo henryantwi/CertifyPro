@@ -213,17 +213,11 @@ export const ExamSession = () => {
       setSubmitting(false);
       setPhase('results');
 
-      // #region agent log
-      fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'E',location:'ExamSession.tsx:209',message:'finishExam entered, results shown',data:{auto,hasUser:!!user,questionCount:examQuestionsRef.current.length,finalScore},timestamp:Date.now()})}).catch(()=>{});
-      // #endregion
-
       if (user && id) {
         try {
           const startIso = startEpochMs
             ? new Date(startEpochMs).toISOString()
             : new Date().toISOString();
-          // #region agent log
-          fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'E',location:'ExamSession.tsx:214',message:'BEFORE addDoc attempts',data:{certId:id},timestamp:Date.now()})}).catch(()=>{});
           const savePromise = addDoc(collection(db, 'attempts'), {
             userId: user.uid,
             certificationId: id,
@@ -241,12 +235,7 @@ export const ExamSession = () => {
             window.setTimeout(() => reject(new Error('Firestore save timed out after 15s')), 15000),
           );
           await Promise.race([savePromise, timeoutPromise]);
-          fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'E',location:'ExamSession.tsx:226',message:'AFTER addDoc attempts OK',data:{},timestamp:Date.now()})}).catch(()=>{});
-          // #endregion
         } catch (err: any) {
-          // #region agent log
-          fetch('http://127.0.0.1:7607/ingest/b8b26be2-d9d7-4604-b345-6331bfb0ea03',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d56a97'},body:JSON.stringify({sessionId:'d56a97',hypothesisId:'E',location:'ExamSession.tsx:228',message:'addDoc attempts failed',data:{message:err?.message},timestamp:Date.now()})}).catch(()=>{});
-          // #endregion
           console.error('Failed to save attempt', err);
           setSnackbar({
             open: true,
