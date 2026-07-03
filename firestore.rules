@@ -8,8 +8,13 @@ service cloud.firestore {
     
     // Global helpers
     function isSignedIn() { return request.auth != null; }
-    function isAdmin() { 
-      return isSignedIn() && request.auth.token.email == 'henryantwi191@gmail.com'; 
+    // Admin emails. Keep this list in sync with the VITE_ADMIN_EMAILS env var
+    // (the client uses that for the admin UI gate; rules cannot read env).
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email in [
+        'henry.antwi@amalitechtraining.org',
+        'henryantwi191@gmail.com'
+      ];
     }
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;

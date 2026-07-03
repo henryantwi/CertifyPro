@@ -20,6 +20,7 @@ import { CertificationDetails } from './pages/CertificationDetails';
 import { PracticeSession } from './pages/PracticeSession';
 import { ExamSession } from './pages/ExamSession';
 import { Dashboard } from './pages/Dashboard';
+import { NotFound } from './pages/NotFound';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -135,6 +136,9 @@ export default function App() {
                   }
                 />
               </Route>
+
+              {/* Catch-all 404 */}
+              <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>
         </AuthProvider>
