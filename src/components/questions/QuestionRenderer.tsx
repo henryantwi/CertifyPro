@@ -2,6 +2,10 @@ import { Box, Typography, Radio, RadioGroup, FormControlLabel, FormControl, Chec
 import { Question } from '../../types';
 import Markdown from 'react-markdown';
 import { DragDropQuestion } from './DragDropQuestion';
+import { FillBlankQuestion } from './FillBlankQuestion';
+import { MatchingQuestion } from './MatchingQuestion';
+import { HotspotQuestion } from './HotspotQuestion';
+import { CaseStudyQuestion } from './CaseStudyQuestion';
 
 interface Props {
   question: Question;
@@ -15,6 +19,7 @@ export const QuestionRenderer = ({ question, userAnswer, onChange, disabled }: P
     switch (question.type) {
       case 'single-choice':
       case 'true-false':
+      case 'code-snippet':
         return (
           <FormControl component="fieldset" disabled={disabled}>
             <RadioGroup
@@ -41,7 +46,7 @@ export const QuestionRenderer = ({ question, userAnswer, onChange, disabled }: P
           </FormControl>
         );
       
-      case 'multiple-choice':
+      case 'multiple-choice': {
         const selectedOptions = Array.isArray(userAnswer) ? userAnswer : [];
         const handleCheckboxChange = (opt: string) => {
           if (selectedOptions.includes(opt)) {
@@ -77,6 +82,7 @@ export const QuestionRenderer = ({ question, userAnswer, onChange, disabled }: P
             </FormGroup>
           </FormControl>
         );
+      }
 
       case 'drag-drop':
         return (
@@ -84,6 +90,48 @@ export const QuestionRenderer = ({ question, userAnswer, onChange, disabled }: P
             options={Array.isArray(question.options) ? question.options : []}
             correctAnswer={Array.isArray(question.correctAnswer) ? question.correctAnswer : []}
             userAnswer={Array.isArray(userAnswer) ? userAnswer : undefined}
+            onChange={onChange}
+            disabled={disabled}
+          />
+        );
+
+      case 'fill-blank':
+        return (
+          <FillBlankQuestion
+            question={question}
+            userAnswer={typeof userAnswer === 'string' ? userAnswer : undefined}
+            onChange={onChange}
+            disabled={disabled}
+          />
+        );
+
+      case 'matching':
+        return (
+          <MatchingQuestion
+            pairs={question.pairs ?? []}
+            userAnswer={userAnswer && typeof userAnswer === 'object' ? userAnswer : undefined}
+            onChange={onChange}
+            disabled={disabled}
+          />
+        );
+
+      case 'hotspot':
+        return (
+          <HotspotQuestion
+            imageUrl={question.imageUrl}
+            regions={question.regions ?? []}
+            correctRegionId={typeof question.correctAnswer === 'string' ? question.correctAnswer : ''}
+            userAnswer={typeof userAnswer === 'string' ? userAnswer : undefined}
+            onChange={onChange}
+            disabled={disabled}
+          />
+        );
+
+      case 'case-study':
+        return (
+          <CaseStudyQuestion
+            subQuestions={question.subQuestions ?? []}
+            userAnswer={userAnswer && typeof userAnswer === 'object' ? userAnswer : undefined}
             onChange={onChange}
             disabled={disabled}
           />
@@ -103,7 +151,7 @@ export const QuestionRenderer = ({ question, userAnswer, onChange, disabled }: P
       <Box className="markdown-body" sx={{ mb: 4, typography: 'body1', fontSize: '1.1rem' }}>
         <Markdown>{question.content}</Markdown>
       </Box>
-      {question.imageUrl && (
+      {question.imageUrl && question.type !== 'hotspot' && (
         <Box sx={{ mb: 4, maxWidth: '100%', overflow: 'hidden', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
           <img src={question.imageUrl} alt="Question Diagram" style={{ width: '100%', height: 'auto', display: 'block' }} />
         </Box>

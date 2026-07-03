@@ -1,4 +1,4 @@
-import type { QuestionType } from '../../types';
+import type { QuestionType, HotspotRegion, MatchPair, SubQuestion } from '../../types';
 
 export interface EditableQuestion {
   id: string;
@@ -8,6 +8,12 @@ export interface EditableQuestion {
   correctAnswer: string | string[];
   explanation: string;
   imageUrl?: string;
+  /** matching */
+  pairs?: MatchPair[];
+  /** hotspot — correctAnswer holds the correct region id */
+  regions?: HotspotRegion[];
+  /** case-study */
+  subQuestions?: SubQuestion[];
 }
 
 export interface EditableSection {

@@ -32,16 +32,55 @@ export type QuestionType =
   | 'case-study'
   | 'code-snippet';
 
+/** One clickable region for a hotspot question (coords are % of image, 0–100). */
+export interface HotspotRegion {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A left→right matching pair. */
+export interface MatchPair {
+  left: string;
+  right: string;
+}
+
+/** A choice-based sub-question inside a case-study. */
+export interface SubQuestion {
+  id: string;
+  type: 'single-choice' | 'multiple-choice' | 'true-false';
+  content: string;
+  options: string[];
+  correctAnswer: string | string[];
+}
+
 export interface Question {
   id: string;
   certificationId: string;
   sectionId: string;
   type: QuestionType;
   content: string;
-  options?: any; // Depends on type
+  options?: any; // choice list (single/multiple/drag/code-snippet)
+  /**
+   * Type-dependent:
+   *  single/true-false/code-snippet → string
+   *  multiple/drag-drop            → string[]
+   *  fill-blank                    → string[] (acceptable answers)
+   *  hotspot                       → string (correct region id)
+   *  matching / case-study         → unused (see pairs / subQuestions)
+   */
   correctAnswer: any;
   explanation: string;
   imageUrl?: string;
+  /** matching only */
+  pairs?: MatchPair[];
+  /** hotspot only — regions overlaid on imageUrl */
+  regions?: HotspotRegion[];
+  /** case-study only */
+  subQuestions?: SubQuestion[];
 }
 
 export interface Attempt {

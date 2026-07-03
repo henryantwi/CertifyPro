@@ -33,7 +33,7 @@ import { db } from '../firebase/config';
 
 const Editor = lazy(() => import('@monaco-editor/react'));
 import { doc, writeBatch, collection } from 'firebase/firestore';
-import type { QuestionType } from '../types';
+import type { QuestionType, SubQuestion } from '../types';
 import { SectionEditor } from '../components/admin/SectionEditor';
 import {
   QUESTION_TYPE_LABELS,
@@ -61,6 +61,10 @@ const questionSchema = z.object({
   correctAnswer: z.any(),
   explanation: z.string().min(1, "Explanation is required"),
   imageUrl: z.string().url().optional(),
+  // Type-specific structures (preserved through parse; validated in validateQuestion).
+  pairs: z.any().optional(),
+  regions: z.any().optional(),
+  subQuestions: z.any().optional(),
 });
 
 const sectionSchema = z.object({
@@ -150,6 +154,33 @@ const normalizeQuestion = (raw: any, idx: number): EditableQuestion => {
     correctAnswer = type === 'multiple-choice' || type === 'drag-drop' ? [] : '';
   }
 
+  const pairs = Array.isArray(raw?.pairs)
+    ? raw.pairs.map((p: any) => ({ left: String(p?.left ?? ''), right: String(p?.right ?? '') }))
+    : undefined;
+
+  const regions = Array.isArray(raw?.regions)
+    ? raw.regions.map((r: any, i: number) => ({
+        id: String(r?.id ?? `region-${i + 1}`),
+        label: String(r?.label ?? `Region ${i + 1}`),
+        x: Number(r?.x) || 0,
+        y: Number(r?.y) || 0,
+        w: Number(r?.w) || 0,
+        h: Number(r?.h) || 0,
+      }))
+    : undefined;
+
+  const subQuestions = Array.isArray(raw?.subQuestions)
+    ? raw.subQuestions.map((s: any, i: number) => ({
+        id: String(s?.id ?? `sub-${i + 1}`),
+        type: (s?.type as SubQuestion['type']) ?? 'single-choice',
+        content: String(s?.content ?? ''),
+        options: Array.isArray(s?.options) ? s.options.map((o: any) => String(o)) : [],
+        correctAnswer: Array.isArray(s?.correctAnswer)
+          ? s.correctAnswer.map((c: any) => String(c))
+          : String(s?.correctAnswer ?? ''),
+      }))
+    : undefined;
+
   return {
     id: String(raw?.id ?? `q-${Date.now()}-${idx}`),
     type,
@@ -158,6 +189,9 @@ const normalizeQuestion = (raw: any, idx: number): EditableQuestion => {
     correctAnswer,
     explanation: String(raw?.explanation ?? ''),
     imageUrl: raw?.imageUrl ? String(raw.imageUrl) : '',
+    ...(pairs ? { pairs } : {}),
+    ...(regions ? { regions } : {}),
+    ...(subQuestions ? { subQuestions } : {}),
   };
 };
 
@@ -248,9 +282,63 @@ const validateQuestion = (q: EditableQuestion): QuestionValidation => {
       break;
     }
     case 'fill-blank': {
-      if (typeof q.correctAnswer !== 'string' || !q.correctAnswer.trim()) {
-        errors.push('Correct answer must be a non-empty string');
+      const accepted = Array.isArray(q.correctAnswer)
+        ? q.correctAnswer
+        : q.correctAnswer
+          ? [q.correctAnswer]
+          : [];
+      if (accepted.length === 0 || accepted.every((a) => !a.trim())) {
+        errors.push('Add at least one acceptable answer');
       }
+      break;
+    }
+    case 'code-snippet': {
+      if (q.options.length < 2) errors.push('Need at least 2 options');
+      if (q.options.some((o) => !o.trim())) errors.push('Options cannot be empty');
+      if (typeof q.correctAnswer !== 'string' || !q.correctAnswer) {
+        errors.push('Correct answer must be a non-empty string');
+      } else if (!q.options.includes(q.correctAnswer)) {
+        errors.push('Correct answer must match one of the options');
+      }
+      break;
+    }
+    case 'matching': {
+      const pairs = q.pairs ?? [];
+      if (pairs.length < 2) errors.push('Need at least 2 matching pairs');
+      if (pairs.some((p) => !p.left.trim() || !p.right.trim())) {
+        errors.push('Every pair needs both a left and a right value');
+      }
+      const rights = pairs.map((p) => p.right.trim());
+      if (new Set(rights).size !== rights.length) {
+        errors.push('Right-hand values must be unique (they share one dropdown)');
+      }
+      break;
+    }
+    case 'hotspot': {
+      const regions = q.regions ?? [];
+      if (!q.imageUrl?.trim()) errors.push('Hotspot needs an image URL');
+      if (regions.length < 1) errors.push('Add at least one region');
+      if (regions.some((r) => !r.label.trim())) errors.push('Every region needs a label');
+      if (typeof q.correctAnswer !== 'string' || !q.correctAnswer) {
+        errors.push('Select the correct region');
+      } else if (!regions.some((r) => r.id === q.correctAnswer)) {
+        errors.push('Correct region must reference an existing region');
+      }
+      break;
+    }
+    case 'case-study': {
+      const subs = q.subQuestions ?? [];
+      if (subs.length < 1) errors.push('Add at least one sub-question');
+      subs.forEach((sq, i) => {
+        if (!sq.content.trim()) errors.push(`Part ${i + 1}: content is required`);
+        if (sq.type !== 'true-false') {
+          if (sq.options.length < 2) errors.push(`Part ${i + 1}: need at least 2 options`);
+          if (sq.options.some((o) => !o.trim())) errors.push(`Part ${i + 1}: options cannot be empty`);
+        }
+        const ca = sq.correctAnswer;
+        const hasAnswer = Array.isArray(ca) ? ca.length > 0 : !!ca;
+        if (!hasAnswer) errors.push(`Part ${i + 1}: correct answer is required`);
+      });
       break;
     }
     default: {
@@ -473,6 +561,9 @@ export const AdminDashboard = () => {
             correctAnswer: question.correctAnswer,
             explanation: question.explanation,
             imageUrl: question.imageUrl || null,
+            pairs: question.pairs ?? null,
+            regions: question.regions ?? null,
+            subQuestions: question.subQuestions ?? null,
           });
         });
       });

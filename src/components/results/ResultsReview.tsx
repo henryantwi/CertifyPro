@@ -116,6 +116,12 @@ export const ResultsReview = ({
         const answered_ = isAnswered(q, userAnswer);
         const correct_ = answered_ && isAnswerCorrect(q, userAnswer);
         const skipped = !answered_;
+        // These renderers display their own correct answer in review mode, so
+        // skip the generic one-line summary below.
+        const rendererShowsAnswer = ['fill-blank', 'matching', 'hotspot', 'case-study'].includes(
+          q.type,
+        );
+        const showCorrectLine = !rendererShowsAnswer;
 
         return (
           <Paper key={q.id} sx={{ p: 3, mb: 3 }} variant="outlined">
@@ -176,15 +182,7 @@ export const ResultsReview = ({
                     : 'error.main',
               }}
             >
-              {!correct_ && !skipped && (
-                <Typography variant="body2" sx={{ fontWeight: 'bold', mb: 1 }}>
-                  Correct answer:{' '}
-                  {Array.isArray(q.correctAnswer)
-                    ? q.correctAnswer.join(', ')
-                    : String(q.correctAnswer)}
-                </Typography>
-              )}
-              {skipped && (
+              {showCorrectLine && (!correct_ || skipped) && (
                 <Typography variant="body2" sx={{ fontWeight: 'bold', mb: 1 }}>
                   Correct answer:{' '}
                   {Array.isArray(q.correctAnswer)
