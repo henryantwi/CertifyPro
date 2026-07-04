@@ -26,8 +26,7 @@ Scripts: `npm run dev` · `npm run build` · `npm run preview` · `npm run lint`
 
 ## Environment variables
 
-All config is read from `VITE_*` env vars (see `.env.example`). If they are
-absent, `src/firebase/config.ts` falls back to `firebase-applet-config.json`.
+All config is read from `VITE_*` env vars (see `.env.example`).
 
 | Var | Purpose |
 |---|---|
