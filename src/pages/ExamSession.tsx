@@ -36,6 +36,8 @@ import {
   Star,
   Quiz as QuizIcon,
   HourglassEmpty,
+  Fullscreen,
+  FullscreenExit,
 } from '@mui/icons-material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
@@ -48,6 +50,7 @@ import { calculateScore } from '../lib/scoring';
 import { QuestionRenderer } from '../components/questions/QuestionRenderer';
 import { useAuth } from '../firebase/auth';
 import { ExamTimer } from '../components/exam/ExamTimer';
+import { useFullscreen } from '../hooks/useFullscreen';
 import Confetti from 'react-confetti';
 import { useAppStore } from '../store/useStore';
 
@@ -139,6 +142,7 @@ export const ExamSession = () => {
 
   // ----- Data -----
   const queryClient = useQueryClient();
+  const { isFullscreen, toggle: toggleFullscreen } = useFullscreen();
   const { data: questions, isLoading } = useQuery({
     queryKey: ['questions', id],
     queryFn: async () => {
@@ -712,6 +716,13 @@ export const ExamSession = () => {
             <Typography variant="body2" color="text.secondary">
               Question {currentIndex + 1} of {examQuestions.length}
             </Typography>
+            <IconButton
+              onClick={toggleFullscreen}
+              aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
+              title={isFullscreen ? 'Exit full screen' : 'Full screen'}
+            >
+              {isFullscreen ? <FullscreenExit /> : <Fullscreen />}
+            </IconButton>
             <Button variant="outlined" onClick={() => setDrawerOpen(true)}>
               Question Navigator
             </Button>
