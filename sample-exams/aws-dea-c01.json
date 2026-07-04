@@ -117,6 +117,173 @@
           "explanation": "Amazon Macie uses machine learning and pattern matching to automatically discover, classify, and protect sensitive data such as personally identifiable information stored in S3."
         }
       ]
+    },
+    {
+      "id": "test-2",
+      "title": "Practice Test 2",
+      "order": 2,
+      "questions": [
+        {
+          "id": "q-1",
+          "sectionId": "sec-1",
+          "type": "single-choice",
+          "content": "A data engineer needs a serverless service to run Apache Spark ETL jobs on data in Amazon S3 without managing clusters, with a built-in data catalog. Which service should they choose?",
+          "options": [
+            "AWS Glue",
+            "Amazon EMR on EC2",
+            "AWS Batch",
+            "Amazon EC2 with Spark installed"
+          ],
+          "correctAnswer": "AWS Glue",
+          "explanation": "AWS Glue is a serverless data integration service that runs Spark ETL jobs and includes the Glue Data Catalog. EMR on EC2 and self-managed Spark require cluster management; AWS Batch is generic compute scheduling."
+        },
+        {
+          "id": "q-2",
+          "sectionId": "sec-1",
+          "type": "multiple-choice",
+          "content": "Which TWO statements about Amazon Kinesis Data Streams are true?",
+          "options": [
+            "Throughput is scaled by adding or removing shards",
+            "Records can be retained for up to 365 days",
+            "It automatically delivers data to Amazon S3 without consumers",
+            "It only supports JSON payloads"
+          ],
+          "correctAnswer": [
+            "Throughput is scaled by adding or removing shards",
+            "Records can be retained for up to 365 days"
+          ],
+          "explanation": "Kinesis Data Streams scales via shards and supports extended retention up to 365 days. Automatic delivery to S3 is Kinesis Data Firehose's job, and payloads are arbitrary binary data, not just JSON."
+        },
+        {
+          "id": "q-3",
+          "sectionId": "sec-1",
+          "type": "drag-drop",
+          "content": "Arrange the steps of a typical batch ETL pipeline on AWS in the correct order.",
+          "options": [
+            "Land raw files in an S3 raw zone",
+            "Crawl the data with a Glue crawler to update the Data Catalog",
+            "Run a Glue ETL job to cleanse and transform the data",
+            "Write curated output to an S3 curated zone",
+            "Query the curated data with Amazon Athena"
+          ],
+          "correctAnswer": [
+            "Land raw files in an S3 raw zone",
+            "Crawl the data with a Glue crawler to update the Data Catalog",
+            "Run a Glue ETL job to cleanse and transform the data",
+            "Write curated output to an S3 curated zone",
+            "Query the curated data with Amazon Athena"
+          ],
+          "explanation": "The standard flow: ingest raw data to S3, catalog it so Glue/Athena understand the schema, transform with a Glue job, write curated results, then query with Athena."
+        },
+        {
+          "id": "q-4",
+          "sectionId": "sec-2",
+          "type": "fill-blank",
+          "content": "A compliance team requires data to be archived for 10 years at the lowest possible storage cost, and retrieval within 12 hours is acceptable. The recommended S3 storage class is S3 Glacier ________.",
+          "correctAnswer": [
+            "Deep Archive",
+            "deep archive"
+          ],
+          "explanation": "S3 Glacier Deep Archive is the lowest-cost storage class, designed for long-term retention with standard retrieval in about 12 hours."
+        },
+        {
+          "id": "q-5",
+          "sectionId": "sec-2",
+          "type": "single-choice",
+          "content": "A DynamoDB table experiences throttling because most writes target a small set of partition key values. What is the BEST way to resolve this?",
+          "options": [
+            "Add a random or calculated suffix to the partition key to distribute writes",
+            "Enable point-in-time recovery",
+            "Increase the item size",
+            "Switch the table class to Standard-IA"
+          ],
+          "correctAnswer": "Add a random or calculated suffix to the partition key to distribute writes",
+          "explanation": "Hot partitions are fixed by improving key cardinality — write sharding with a suffix spreads traffic across partitions. PITR, item size, and table class do not address hot keys."
+        },
+        {
+          "id": "q-6",
+          "sectionId": "sec-2",
+          "type": "matching",
+          "content": "Match each AWS data store to its primary use case.",
+          "correctAnswer": null,
+          "pairs": [
+            {
+              "left": "Amazon S3",
+              "right": "Data lake object storage"
+            },
+            {
+              "left": "Amazon Redshift",
+              "right": "Petabyte-scale data warehousing"
+            },
+            {
+              "left": "Amazon DynamoDB",
+              "right": "Single-digit-millisecond key-value access"
+            },
+            {
+              "left": "Amazon RDS",
+              "right": "Managed relational OLTP database"
+            }
+          ],
+          "explanation": "S3 backs data lakes; Redshift is the analytical warehouse; DynamoDB serves low-latency key-value workloads; RDS hosts transactional relational databases."
+        },
+        {
+          "id": "q-7",
+          "sectionId": "sec-3",
+          "type": "true-false",
+          "content": "AWS Step Functions can orchestrate AWS Glue jobs, including retries and error handling, as part of a data pipeline workflow.",
+          "options": [
+            "true",
+            "false"
+          ],
+          "correctAnswer": "true",
+          "explanation": "Step Functions has native service integration with Glue (glue:startJobRun), supporting sync invocation, retries, catch blocks, and branching — a common pattern for pipeline orchestration."
+        },
+        {
+          "id": "q-8",
+          "sectionId": "sec-3",
+          "type": "single-choice",
+          "content": "A nightly Glue job occasionally fails silently. The team wants to be notified by email whenever the job fails. Which combination is the SIMPLEST solution?",
+          "options": [
+            "An EventBridge rule on Glue job state change to FAILED that targets an SNS topic",
+            "A Lambda function that polls the Glue API every minute",
+            "CloudTrail data events with S3 notifications",
+            "An SQS queue subscribed to the Glue job"
+          ],
+          "correctAnswer": "An EventBridge rule on Glue job state change to FAILED that targets an SNS topic",
+          "explanation": "Glue emits job state-change events to EventBridge. A rule matching FAILED state targeting SNS gives email alerts with no polling or custom code."
+        },
+        {
+          "id": "q-9",
+          "sectionId": "sec-4",
+          "type": "single-choice",
+          "content": "A company wants column-level access control on data lake tables in S3, managed centrally and enforced in Athena and Redshift Spectrum. Which service provides this?",
+          "options": [
+            "AWS Lake Formation",
+            "S3 bucket policies",
+            "AWS WAF",
+            "Amazon Macie"
+          ],
+          "correctAnswer": "AWS Lake Formation",
+          "explanation": "Lake Formation provides fine-grained (database, table, column, row, cell) permissions on Data Catalog resources, enforced by integrated engines such as Athena and Redshift Spectrum. Bucket policies stop at object level."
+        },
+        {
+          "id": "q-10",
+          "sectionId": "sec-4",
+          "type": "multiple-choice",
+          "content": "Which TWO options encrypt S3 data at rest with keys that the company can audit usage of in AWS CloudTrail?",
+          "options": [
+            "SSE-KMS with a customer managed key",
+            "SSE-KMS with the AWS managed key (aws/s3)",
+            "SSE-S3 (Amazon S3 managed keys)",
+            "HTTPS-only bucket policy"
+          ],
+          "correctAnswer": [
+            "SSE-KMS with a customer managed key",
+            "SSE-KMS with the AWS managed key (aws/s3)"
+          ],
+          "explanation": "KMS-backed encryption logs every key use to CloudTrail — with either customer managed or AWS managed KMS keys. SSE-S3 key usage is not visible in CloudTrail, and HTTPS protects data in transit, not at rest."
+        }
+      ]
     }
   ]
 }

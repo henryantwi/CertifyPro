@@ -5,9 +5,21 @@
   "description": "Validate your skills in implementing and managing data engineering solutions using Microsoft Fabric, including data ingestion, transformation, and monitoring of analytics solutions.",
   "imageUrl": "https://example.com/azure-dp700-badge.png",
   "sections": [
-    { "id": "sec-1", "title": "Implement and Manage an Analytics Solution", "order": 1 },
-    { "id": "sec-2", "title": "Ingest and Transform Data", "order": 2 },
-    { "id": "sec-3", "title": "Monitor and Optimize an Analytics Solution", "order": 3 }
+    {
+      "id": "sec-1",
+      "title": "Implement and Manage an Analytics Solution",
+      "order": 1
+    },
+    {
+      "id": "sec-2",
+      "title": "Ingest and Transform Data",
+      "order": 2
+    },
+    {
+      "id": "sec-3",
+      "title": "Monitor and Optimize an Analytics Solution",
+      "order": 3
+    }
   ],
   "tests": [
     {
@@ -20,7 +32,12 @@
           "sectionId": "sec-1",
           "type": "single-choice",
           "content": "You need to create a Microsoft Fabric item that can store both structured and unstructured data and supports both Spark and SQL engines. Which item should you use?",
-          "options": ["Lakehouse", "Warehouse", "Dataflow Gen2", "KQL Database"],
+          "options": [
+            "Lakehouse",
+            "Warehouse",
+            "Dataflow Gen2",
+            "KQL Database"
+          ],
           "correctAnswer": "Lakehouse",
           "explanation": "A Fabric Lakehouse stores structured and unstructured data in OneLake and can be queried using both Spark and the built-in SQL analytics endpoint, making it suitable for mixed-format data scenarios."
         },
@@ -29,7 +46,12 @@
           "sectionId": "sec-1",
           "type": "single-choice",
           "content": "Your organization wants to ensure that only specific users can view rows in a Fabric Warehouse table based on their department. What feature should you implement?",
-          "options": ["Row-level security (RLS)", "Object-level security (OLS)", "Workspace roles", "Sensitivity labels"],
+          "options": [
+            "Row-level security (RLS)",
+            "Object-level security (OLS)",
+            "Workspace roles",
+            "Sensitivity labels"
+          ],
           "correctAnswer": "Row-level security (RLS)",
           "explanation": "Row-level security allows you to define predicates that filter the rows a user can access in a table based on their identity or group membership."
         },
@@ -38,7 +60,12 @@
           "sectionId": "sec-2",
           "type": "single-choice",
           "content": "You need to ingest data on a recurring schedule from an on-premises SQL Server into a Fabric Lakehouse with low-code transformations. Which tool should you use?",
-          "options": ["Dataflow Gen2", "Notebook", "KQL Queryset", "Power BI Report"],
+          "options": [
+            "Dataflow Gen2",
+            "Notebook",
+            "KQL Queryset",
+            "Power BI Report"
+          ],
           "correctAnswer": "Dataflow Gen2",
           "explanation": "Dataflow Gen2 provides a low-code, Power Query-based experience for ingesting and transforming data from various sources, including on-premises systems via a gateway, on a recurring schedule."
         },
@@ -47,7 +74,12 @@
           "sectionId": "sec-2",
           "type": "single-choice",
           "content": "Which Spark library is most commonly used within a Fabric notebook to implement incremental loading with merge (upsert) semantics?",
-          "options": ["Delta Lake", "Parquet-tools", "Pandas", "PySpark MLlib"],
+          "options": [
+            "Delta Lake",
+            "Parquet-tools",
+            "Pandas",
+            "PySpark MLlib"
+          ],
           "correctAnswer": "Delta Lake",
           "explanation": "Delta Lake provides ACID transactions and MERGE operations on top of Parquet files, enabling efficient incremental upserts within Fabric Lakehouses."
         },
@@ -56,7 +88,12 @@
           "sectionId": "sec-3",
           "type": "single-choice",
           "content": "You need to track the execution history and failures of pipeline runs in Microsoft Fabric. Where should you look first?",
-          "options": ["Monitoring hub", "OneLake file explorer", "Power BI Desktop", "Azure Monitor Workbooks"],
+          "options": [
+            "Monitoring hub",
+            "OneLake file explorer",
+            "Power BI Desktop",
+            "Azure Monitor Workbooks"
+          ],
           "correctAnswer": "Monitoring hub",
           "explanation": "The Fabric Monitoring hub provides a centralized view of activity across pipelines, notebooks, dataflows, and other items, including run status and error details."
         }
@@ -72,7 +109,10 @@
           "sectionId": "sec-1",
           "type": "true-false",
           "content": "In Microsoft Fabric, a workspace can contain items from multiple experiences (e.g. Lakehouses, Warehouses, and Reports) at the same time.",
-          "options": ["true", "false"],
+          "options": [
+            "true",
+            "false"
+          ],
           "correctAnswer": "true",
           "explanation": "Fabric workspaces are experience-agnostic containers: a single workspace can hold Lakehouses, Warehouses, pipelines, notebooks, semantic models, and reports side by side."
         },
@@ -81,7 +121,11 @@
           "sectionId": "sec-2",
           "type": "fill-blank",
           "content": "In a Fabric Lakehouse, tables are stored in the open-source ________ format, which adds ACID transactions on top of Parquet files.",
-          "correctAnswer": ["Delta Lake", "Delta", "delta lake"],
+          "correctAnswer": [
+            "Delta Lake",
+            "Delta",
+            "delta lake"
+          ],
           "explanation": "Lakehouse tables are Delta Lake tables — Parquet data files plus a transaction log that provides ACID guarantees, time travel, and MERGE support."
         },
         {
@@ -91,10 +135,22 @@
           "content": "Match each Fabric ingestion tool to its primary strength.",
           "correctAnswer": null,
           "pairs": [
-            { "left": "Dataflow Gen2", "right": "Low-code Power Query transformations" },
-            { "left": "Data pipeline (Copy activity)", "right": "High-throughput bulk data movement" },
-            { "left": "Notebook", "right": "Code-first Spark transformations" },
-            { "left": "Eventstream", "right": "Real-time streaming ingestion" }
+            {
+              "left": "Dataflow Gen2",
+              "right": "Low-code Power Query transformations"
+            },
+            {
+              "left": "Data pipeline (Copy activity)",
+              "right": "High-throughput bulk data movement"
+            },
+            {
+              "left": "Notebook",
+              "right": "Code-first Spark transformations"
+            },
+            {
+              "left": "Eventstream",
+              "right": "Real-time streaming ingestion"
+            }
           ],
           "explanation": "Dataflow Gen2 targets low-code users via Power Query; pipeline Copy activity is optimized for bulk movement; notebooks give full Spark control; Eventstreams handle real-time event data."
         },
@@ -103,7 +159,12 @@
           "sectionId": "sec-3",
           "type": "single-choice",
           "content": "A Spark notebook job in Fabric runs slowly due to many small files in a Delta table. Which command should you run to compact them?",
-          "options": ["OPTIMIZE", "VACUUM", "ANALYZE TABLE", "REFRESH TABLE"],
+          "options": [
+            "OPTIMIZE",
+            "VACUUM",
+            "ANALYZE TABLE",
+            "REFRESH TABLE"
+          ],
           "correctAnswer": "OPTIMIZE",
           "explanation": "OPTIMIZE compacts small files into larger ones, improving scan performance. VACUUM removes old unreferenced files; it does not compact."
         },
@@ -123,6 +184,169 @@
             "Identifying throttling and overload events"
           ],
           "explanation": "The Capacity Metrics app visualizes CU consumption per item and highlights throttling/overload; it is a monitoring tool, not a deployment or configuration tool."
+        }
+      ]
+    },
+    {
+      "id": "test-3",
+      "title": "Practice Test 3",
+      "order": 3,
+      "questions": [
+        {
+          "id": "q-1",
+          "sectionId": "sec-1",
+          "type": "single-choice",
+          "content": "A user must be able to view all items and data in a Fabric workspace but must NOT be able to edit anything. Which workspace role should they be assigned?",
+          "options": [
+            "Viewer",
+            "Contributor",
+            "Member",
+            "Admin"
+          ],
+          "correctAnswer": "Viewer",
+          "explanation": "Viewer grants read-only access to workspace items. Contributor and above can create and edit content; Admin can also manage access."
+        },
+        {
+          "id": "q-2",
+          "sectionId": "sec-1",
+          "type": "matching",
+          "content": "Match each Microsoft Fabric item to its primary purpose.",
+          "correctAnswer": null,
+          "pairs": [
+            {
+              "left": "Lakehouse",
+              "right": "Files plus Delta tables with Spark and SQL access"
+            },
+            {
+              "left": "Warehouse",
+              "right": "Full T-SQL transactional data warehouse"
+            },
+            {
+              "left": "Eventhouse",
+              "right": "Real-time analytics on streaming/log data with KQL"
+            },
+            {
+              "left": "Semantic model",
+              "right": "Business layer for Power BI reporting"
+            }
+          ],
+          "explanation": "Lakehouses combine files and Delta tables; Warehouses offer full T-SQL including multi-table transactions; Eventhouses (KQL databases) serve real-time telemetry; semantic models feed Power BI."
+        },
+        {
+          "id": "q-3",
+          "sectionId": "sec-1",
+          "type": "true-false",
+          "content": "OneLake provides a single, logical data lake for an entire Fabric tenant, and all Fabric items store their data in it.",
+          "options": [
+            "true",
+            "false"
+          ],
+          "correctAnswer": "true",
+          "explanation": "OneLake is the tenant-wide logical lake ('OneDrive for data'); Lakehouses, Warehouses, and Eventhouses all persist their data in OneLake in open formats."
+        },
+        {
+          "id": "q-4",
+          "sectionId": "sec-1",
+          "type": "fill-blank",
+          "content": "To make data in ADLS Gen2 or Amazon S3 appear inside a Fabric Lakehouse without copying it, you create a ________.",
+          "correctAnswer": [
+            "shortcut",
+            "OneLake shortcut",
+            "shortcuts"
+          ],
+          "explanation": "OneLake shortcuts are pointers to data in other OneLake locations or external stores (ADLS Gen2, S3, GCS, Dataverse) that expose the data in place, without duplication."
+        },
+        {
+          "id": "q-5",
+          "sectionId": "sec-2",
+          "type": "single-choice",
+          "content": "In a medallion architecture, what is the primary purpose of the bronze layer?",
+          "options": [
+            "Store raw, unmodified data as ingested from source systems",
+            "Serve aggregated business-level KPIs",
+            "Host cleansed and conformed dimension tables",
+            "Cache Power BI query results"
+          ],
+          "correctAnswer": "Store raw, unmodified data as ingested from source systems",
+          "explanation": "Bronze holds raw source data for lineage and reprocessing. Silver holds cleansed/conformed data, and gold holds aggregated, business-ready tables."
+        },
+        {
+          "id": "q-6",
+          "sectionId": "sec-2",
+          "type": "drag-drop",
+          "content": "Arrange the stages of a medallion-architecture data flow in Microsoft Fabric in the correct order.",
+          "options": [
+            "Ingest raw source data into bronze tables",
+            "Cleanse, deduplicate, and conform data into silver tables",
+            "Aggregate business-ready data into gold tables",
+            "Build a semantic model over the gold layer",
+            "Consume the model in Power BI reports"
+          ],
+          "correctAnswer": [
+            "Ingest raw source data into bronze tables",
+            "Cleanse, deduplicate, and conform data into silver tables",
+            "Aggregate business-ready data into gold tables",
+            "Build a semantic model over the gold layer",
+            "Consume the model in Power BI reports"
+          ],
+          "explanation": "Data flows bronze → silver → gold, then a semantic model exposes gold tables to Power BI for consumption."
+        },
+        {
+          "id": "q-7",
+          "sectionId": "sec-2",
+          "type": "code-snippet",
+          "content": "Consider this PySpark code in a Fabric notebook:\n\n```python\ndf.write.format(\"delta\") \\\n  .mode(\"overwrite\") \\\n  .option(\"overwriteSchema\", \"true\") \\\n  .saveAsTable(\"silver_customers\")\n```\n\nWhat does this code do?",
+          "options": [
+            "Replaces the table's data AND allows its schema to change to match the DataFrame",
+            "Appends new rows while keeping the existing schema",
+            "Fails if the table already exists",
+            "Creates a temporary view only visible to this session"
+          ],
+          "correctAnswer": "Replaces the table's data AND allows its schema to change to match the DataFrame",
+          "explanation": "mode(\"overwrite\") replaces the table contents, and overwriteSchema=true lets the write replace the existing schema with the DataFrame's schema instead of failing on mismatch."
+        },
+        {
+          "id": "q-8",
+          "sectionId": "sec-3",
+          "type": "single-choice",
+          "content": "A Fabric data pipeline copy activity intermittently fails due to transient source timeouts. What is the SIMPLEST way to make the pipeline self-recover?",
+          "options": [
+            "Configure the activity's retry count and retry interval",
+            "Schedule the pipeline twice as often",
+            "Wrap the pipeline in a Dataflow Gen2",
+            "Convert the copy activity to a notebook"
+          ],
+          "correctAnswer": "Configure the activity's retry count and retry interval",
+          "explanation": "Pipeline activities have built-in retry policy settings (count and interval) — the designed mechanism for transient failures. Rescheduling or rewriting the activity adds complexity without addressing the fault."
+        },
+        {
+          "id": "q-9",
+          "sectionId": "sec-3",
+          "type": "multiple-choice",
+          "content": "Which TWO practices improve Direct Lake semantic model performance on large Fabric tables?",
+          "options": [
+            "Run OPTIMIZE to compact small Delta files",
+            "Use V-Order-enabled Delta tables",
+            "Convert all tables to CSV format",
+            "Disable incremental framing"
+          ],
+          "correctAnswer": [
+            "Run OPTIMIZE to compact small Delta files",
+            "Use V-Order-enabled Delta tables"
+          ],
+          "explanation": "Direct Lake reads Delta/Parquet directly, so compacted files (OPTIMIZE) and V-Order write optimization significantly improve scan performance. CSV is not supported by Direct Lake, and disabling framing does not help."
+        },
+        {
+          "id": "q-10",
+          "sectionId": "sec-3",
+          "type": "true-false",
+          "content": "Running VACUUM on a Delta table removes data files that are still within the configured retention period.",
+          "options": [
+            "true",
+            "false"
+          ],
+          "correctAnswer": "false",
+          "explanation": "VACUUM only deletes files older than the retention threshold (default 7 days) that are no longer referenced by the table's transaction log. Files within retention are kept to support time travel."
         }
       ]
     }

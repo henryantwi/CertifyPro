@@ -136,6 +136,170 @@
           "explanation": "Unity Catalog provides a centralized governance layer for data and AI assets, offering fine-grained access control, auditing, and automatic lineage tracking across workspaces."
         }
       ]
+    },
+    {
+      "id": "test-2",
+      "title": "Practice Test 2",
+      "order": 2,
+      "questions": [
+        {
+          "id": "q-1",
+          "sectionId": "sec-1",
+          "type": "single-choice",
+          "content": "Which statement BEST describes the Databricks Lakehouse architecture?",
+          "options": [
+            "It combines the data management features of warehouses with the open, low-cost storage of data lakes",
+            "It replaces object storage with a proprietary file system",
+            "It requires all data to be loaded into a relational database",
+            "It only supports batch processing"
+          ],
+          "correctAnswer": "It combines the data management features of warehouses with the open, low-cost storage of data lakes",
+          "explanation": "The lakehouse pattern layers ACID transactions, governance, and performance features (via Delta Lake) on top of open cloud object storage, serving both BI and ML workloads, batch and streaming."
+        },
+        {
+          "id": "q-2",
+          "sectionId": "sec-1",
+          "type": "matching",
+          "content": "Match each Databricks compute/service to its typical workload.",
+          "correctAnswer": null,
+          "pairs": [
+            {
+              "left": "All-purpose cluster",
+              "right": "Interactive notebook development"
+            },
+            {
+              "left": "Job cluster",
+              "right": "Scheduled production workloads"
+            },
+            {
+              "left": "SQL warehouse",
+              "right": "BI dashboards and SQL analytics"
+            },
+            {
+              "left": "DLT pipeline",
+              "right": "Declarative managed ETL"
+            }
+          ],
+          "explanation": "All-purpose clusters serve interactive work; job clusters spin up per scheduled run and terminate after; SQL warehouses power SQL/BI; Delta Live Tables manages declarative pipelines."
+        },
+        {
+          "id": "q-3",
+          "sectionId": "sec-2",
+          "type": "code-snippet",
+          "content": "What does the following Spark SQL statement do?\n\n```sql\nCREATE TABLE sales AS\nSELECT * FROM parquet.`/mnt/raw/sales/`;\n```",
+          "options": [
+            "Creates a managed Delta table populated with the Parquet files' data",
+            "Creates an external table that reads the Parquet files in place",
+            "Creates an empty table with the Parquet schema",
+            "Fails because CTAS cannot read files directly"
+          ],
+          "correctAnswer": "Creates a managed Delta table populated with the Parquet files' data",
+          "explanation": "CTAS with a path-based source reads the Parquet data and writes it into a new managed table, which is Delta by default in Databricks. The original files are not referenced afterwards."
+        },
+        {
+          "id": "q-4",
+          "sectionId": "sec-2",
+          "type": "fill-blank",
+          "content": "In Spark SQL, the function used to explode an array column into one row per element is called ________.",
+          "correctAnswer": [
+            "explode",
+            "explode()"
+          ],
+          "explanation": "explode() generates a new row for each element of an array (or each key-value pair of a map), commonly used when flattening nested data."
+        },
+        {
+          "id": "q-5",
+          "sectionId": "sec-2",
+          "type": "single-choice",
+          "content": "A data engineer needs to deduplicate incoming records against a target Delta table, updating existing rows and inserting new ones. Which SQL operation should they use?",
+          "options": [
+            "MERGE INTO",
+            "INSERT OVERWRITE",
+            "COPY INTO",
+            "UPDATE ... JOIN"
+          ],
+          "correctAnswer": "MERGE INTO",
+          "explanation": "MERGE INTO performs upserts: matching rows are updated (or deleted), unmatched rows are inserted — the standard idiom for CDC and dedup-on-load into Delta tables."
+        },
+        {
+          "id": "q-6",
+          "sectionId": "sec-3",
+          "type": "single-choice",
+          "content": "Which Databricks feature incrementally ingests new files from cloud storage as they arrive, without reprocessing already-loaded files?",
+          "options": [
+            "Auto Loader",
+            "VACUUM",
+            "Time travel",
+            "Z-Ordering"
+          ],
+          "correctAnswer": "Auto Loader",
+          "explanation": "Auto Loader (cloudFiles source) tracks which files have been processed and incrementally loads only new arrivals, scaling to millions of files."
+        },
+        {
+          "id": "q-7",
+          "sectionId": "sec-3",
+          "type": "true-false",
+          "content": "In Structured Streaming, a checkpoint location allows a stream to restart from where it left off after a failure.",
+          "options": [
+            "true",
+            "false"
+          ],
+          "correctAnswer": "true",
+          "explanation": "Checkpoints persist stream progress (offsets and state). On restart, the stream resumes exactly-once processing from the recorded position."
+        },
+        {
+          "id": "q-8",
+          "sectionId": "sec-4",
+          "type": "drag-drop",
+          "content": "Arrange the steps to productionize a notebook-based pipeline in Databricks in the correct order.",
+          "options": [
+            "Develop and test logic in a notebook on an all-purpose cluster",
+            "Parameterize the notebook with widgets or job parameters",
+            "Create a Job with a job cluster to run the notebook",
+            "Configure a schedule and retry policy on the Job",
+            "Set up alerts/notifications for job failure"
+          ],
+          "correctAnswer": [
+            "Develop and test logic in a notebook on an all-purpose cluster",
+            "Parameterize the notebook with widgets or job parameters",
+            "Create a Job with a job cluster to run the notebook",
+            "Configure a schedule and retry policy on the Job",
+            "Set up alerts/notifications for job failure"
+          ],
+          "explanation": "Develop interactively, parameterize for reuse, wrap in a Job on ephemeral job compute, schedule with retries, then add failure alerting for operations."
+        },
+        {
+          "id": "q-9",
+          "sectionId": "sec-4",
+          "type": "multiple-choice",
+          "content": "Which TWO are benefits of running production workloads on job clusters instead of all-purpose clusters?",
+          "options": [
+            "Lower cost per DBU",
+            "Isolation — each run gets a fresh cluster",
+            "They keep state between runs automatically",
+            "They allow simultaneous interactive users"
+          ],
+          "correctAnswer": [
+            "Lower cost per DBU",
+            "Isolation — each run gets a fresh cluster"
+          ],
+          "explanation": "Job compute is billed at a lower DBU rate and creates a clean cluster per run, avoiding dependency drift. Statefulness and interactive multi-user access are properties of all-purpose clusters."
+        },
+        {
+          "id": "q-10",
+          "sectionId": "sec-5",
+          "type": "single-choice",
+          "content": "Which Databricks component provides centralized governance — including access control, auditing, and lineage — across all workspaces in an account?",
+          "options": [
+            "Unity Catalog",
+            "Hive metastore",
+            "DBFS",
+            "Cluster policies"
+          ],
+          "correctAnswer": "Unity Catalog",
+          "explanation": "Unity Catalog is the account-level governance layer: one metastore shared across workspaces with ANSI-SQL grants, auditing, lineage, and data discovery. The legacy Hive metastore is per-workspace with weaker governance."
+        }
+      ]
     }
   ]
 }
