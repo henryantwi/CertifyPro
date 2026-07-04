@@ -132,10 +132,10 @@ export const CertificationDetails = () => {
           p: 4,
           mb: 4,
           color: '#fff',
-          // The cert artwork IS the hero; a left-heavy scrim keeps text readable.
-          background: cert.imageUrl
-            ? `linear-gradient(90deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.45) 55%, rgba(0,0,0,0.15) 100%), url(${cert.imageUrl}) center / cover no-repeat`
-            : (t) => t.palette.primary.main,
+          // Text-free branded hero artwork (public/certs/<id>-hero.svg) with a
+          // light scrim; if the file doesn't exist the base color shows instead.
+          backgroundColor: 'primary.main',
+          background: `linear-gradient(90deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.1) 100%), url(/certs/${cert.id}-hero.svg) center / cover no-repeat, var(--mui-palette-primary-main, #2563eb)`,
         }}
       >
         <Typography variant="overline" fontWeight="bold">{cert.provider}</Typography>
