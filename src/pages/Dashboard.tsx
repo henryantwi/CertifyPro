@@ -263,6 +263,7 @@ export const Dashboard = () => {
                   }}
                 >
                   {certifications?.[attempt.certificationId] || attempt.certificationId}
+                  {attempt.testTitle ? ` — ${attempt.testTitle}` : ''}
                 </Typography>
                 <Typography color="text.secondary" variant="body2" sx={{ mb: 2 }}>
                   {new Date(attempt.startTime).toLocaleDateString()}

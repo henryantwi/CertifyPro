@@ -18,6 +18,7 @@ import {
   Tooltip,
   Skeleton,
   Backdrop,
+  IconButton,
 } from '@mui/material';
 import {
   Upload,
@@ -26,6 +27,7 @@ import {
   Publish,
   RestartAlt,
   Add,
+  Delete,
 } from '@mui/icons-material';
 import { useState, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { z } from 'zod';
@@ -34,17 +36,19 @@ import { db } from '../firebase/config';
 const Editor = lazy(() => import('@monaco-editor/react'));
 import { doc, writeBatch } from 'firebase/firestore';
 import type { QuestionType, SubQuestion } from '../types';
-import { SectionEditor } from '../components/admin/SectionEditor';
+import { TestEditor } from '../components/admin/TestEditor';
 import {
   QUESTION_TYPE_LABELS,
   type EditableCertification,
   type EditableQuestion,
   type EditableSection,
+  type EditableTest,
   type QuestionValidation,
 } from '../components/admin/types';
 
 const questionSchema = z.object({
   id: z.string().min(1, "Question ID is required"),
+  sectionId: z.string().min(1, "Domain (sectionId) is required"),
   type: z.enum([
     'single-choice',
     'multiple-choice',
@@ -67,9 +71,16 @@ const questionSchema = z.object({
   subQuestions: z.any().optional(),
 });
 
+// Sections are bare topic domains; questions live under tests.
 const sectionSchema = z.object({
   id: z.string().min(1, "Section ID is required"),
   title: z.string().min(1, "Section title is required"),
+  order: z.number(),
+});
+
+const testSchema = z.object({
+  id: z.string().min(1, "Test ID is required"),
+  title: z.string().min(1, "Test title is required"),
   order: z.number(),
   questions: z.array(questionSchema),
 });
@@ -81,6 +92,7 @@ const certificationSchema = z.object({
   description: z.string().min(1, "Description is required"),
   imageUrl: z.string().url().optional(),
   sections: z.array(sectionSchema),
+  tests: z.array(testSchema).min(1, "At least one test is required"),
 });
 
 const exampleTemplate = {
@@ -90,13 +102,17 @@ const exampleTemplate = {
   description: "Validate your expertise in designing distributed systems on AWS.",
   imageUrl: "https://example.com/aws-badge.png",
   sections: [
+    { id: "sec-1", title: "Design Secure Architectures", order: 1 },
+  ],
+  tests: [
     {
-      id: "sec-1",
-      title: "Design Secure Architectures",
+      id: "test-1",
+      title: "Practice Test 1",
       order: 1,
       questions: [
         {
           id: "q-1",
+          sectionId: "sec-1",
           type: "single-choice",
           content: "A company needs to store its data in Amazon S3. The data is rarely accessed but must be retrieved immediately when needed. Which storage class is most cost-effective?",
           options: ["S3 Standard", "S3 Intelligent-Tiering", "S3 Standard-IA", "S3 Glacier Flexible Retrieval"],
@@ -105,6 +121,7 @@ const exampleTemplate = {
         },
         {
           id: "q-2",
+          sectionId: "sec-1",
           type: "multiple-choice",
           content: "Which of the following are AWS managed database services? (Select TWO)",
           options: ["Amazon RDS", "Amazon EC2", "Amazon DynamoDB", "AWS Lambda", "Amazon EMR"],
@@ -113,6 +130,7 @@ const exampleTemplate = {
         },
         {
           id: "q-3",
+          sectionId: "sec-1",
           type: "drag-drop",
           content: "Arrange the following steps in the correct order for setting up a highly available web application on AWS.",
           options: [
@@ -183,6 +201,7 @@ const normalizeQuestion = (raw: any, idx: number): EditableQuestion => {
 
   return {
     id: String(raw?.id ?? `q-${Date.now()}-${idx}`),
+    sectionId: String(raw?.sectionId ?? ''),
     type,
     content: String(raw?.content ?? ''),
     options,
@@ -199,22 +218,48 @@ const toEditableCert = (input: any): EditableCertification => {
   if (!input || typeof input !== 'object') {
     throw new Error('Expected a JSON object at the top level.');
   }
+
+  const rawSections: any[] = Array.isArray(input.sections) ? input.sections : [];
+  const sections = rawSections.map((s: any, sIdx: number) => ({
+    id: String(s?.id ?? `sec-${sIdx + 1}`),
+    title: String(s?.title ?? ''),
+    order: typeof s?.order === 'number' ? s.order : sIdx + 1,
+  }));
+
+  // New shape: tests[] with questions. Legacy shape: questions nested in
+  // sections — wrapped into one implicit "Practice Test 1".
+  let tests: EditableTest[];
+  if (Array.isArray(input.tests) && input.tests.length > 0) {
+    tests = input.tests.map((t: any, tIdx: number) => ({
+      id: String(t?.id ?? `test-${tIdx + 1}`),
+      title: String(t?.title ?? `Practice Test ${tIdx + 1}`),
+      order: typeof t?.order === 'number' ? t.order : tIdx + 1,
+      questions: Array.isArray(t?.questions)
+        ? t.questions.map((q: any, qIdx: number) => normalizeQuestion(q, qIdx))
+        : [],
+    }));
+  } else {
+    const legacyQuestions = rawSections.flatMap((s: any, sIdx: number) =>
+      Array.isArray(s?.questions)
+        ? s.questions.map((q: any, qIdx: number) =>
+            normalizeQuestion(
+              { ...q, sectionId: q?.sectionId ?? s?.id ?? `sec-${sIdx + 1}` },
+              qIdx,
+            ),
+          )
+        : [],
+    );
+    tests = [{ id: 'test-1', title: 'Practice Test 1', order: 1, questions: legacyQuestions }];
+  }
+
   return {
     id: String(input.id ?? ''),
     provider: String(input.provider ?? ''),
     title: String(input.title ?? ''),
     description: String(input.description ?? ''),
     imageUrl: input.imageUrl ? String(input.imageUrl) : '',
-    sections: Array.isArray(input.sections)
-      ? input.sections.map((s: any, sIdx: number) => ({
-          id: String(s?.id ?? `sec-${sIdx + 1}`),
-          title: String(s?.title ?? ''),
-          order: typeof s?.order === 'number' ? s.order : sIdx + 1,
-          questions: Array.isArray(s?.questions)
-            ? s.questions.map((q: any, qIdx: number) => normalizeQuestion(q, qIdx))
-            : [],
-        }))
-      : [],
+    sections,
+    tests,
   };
 };
 
@@ -224,7 +269,7 @@ const stripOptional = (value: string | undefined): string | undefined => {
   return trimmed ? trimmed : undefined;
 };
 
-const validateQuestion = (q: EditableQuestion): QuestionValidation => {
+const validateQuestion = (q: EditableQuestion, sectionIds?: Set<string>): QuestionValidation => {
   const errors: string[] = [];
   const normalized = { ...q, imageUrl: stripOptional(q.imageUrl) };
   const result = questionSchema.safeParse(normalized);
@@ -232,6 +277,9 @@ const validateQuestion = (q: EditableQuestion): QuestionValidation => {
     result.error.issues.forEach((issue) => {
       errors.push(`${issue.path.join('.') || 'question'}: ${issue.message}`);
     });
+  }
+  if (sectionIds && q.sectionId && !sectionIds.has(q.sectionId)) {
+    errors.push(`Domain "${q.sectionId}" does not match any section`);
   }
 
   switch (q.type) {
@@ -359,9 +407,9 @@ const validateQuestion = (q: EditableQuestion): QuestionValidation => {
 const buildFirestorePayload = (cert: EditableCertification) => ({
   ...cert,
   imageUrl: stripOptional(cert.imageUrl),
-  sections: cert.sections.map((s) => ({
-    ...s,
-    questions: s.questions.map((q) => ({
+  tests: cert.tests.map((t) => ({
+    ...t,
+    questions: t.questions.map((q) => ({
       ...q,
       imageUrl: stripOptional(q.imageUrl),
     })),
@@ -370,7 +418,13 @@ const buildFirestorePayload = (cert: EditableCertification) => ({
 
 const makeBlankSection = (order: number): EditableSection => ({
   id: `sec-${Date.now()}`,
-  title: 'New section',
+  title: 'New domain',
+  order,
+});
+
+const makeBlankTest = (order: number): EditableTest => ({
+  id: `test-${Date.now()}`,
+  title: `Practice Test ${order}`,
   order,
   questions: [],
 });
@@ -381,7 +435,7 @@ export const AdminDashboard = () => {
   const [rawJson, setRawJson] = useState('');
   const [parseError, setParseError] = useState<string | null>(null);
   const [cert, setCert] = useState<EditableCertification | null>(null);
-  const [expandedSection, setExpandedSection] = useState<string | null>(null);
+  const [expandedTest, setExpandedTest] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
@@ -391,9 +445,11 @@ export const AdminDashboard = () => {
   const validations = useMemo<Record<string, QuestionValidation>>(() => {
     const map: Record<string, QuestionValidation> = {};
     if (!cert) return map;
-    cert.sections.forEach((section) => {
-      section.questions.forEach((question) => {
-        map[question.id] = validateQuestion(question);
+    // Keyed `${testId}:${questionId}` — question ids may repeat across tests.
+    const sectionIds = new Set(cert.sections.map((s) => s.id));
+    cert.tests.forEach((test) => {
+      test.questions.forEach((question) => {
+        map[`${test.id}:${question.id}`] = validateQuestion(question, sectionIds);
       });
     });
     return map;
@@ -402,17 +458,19 @@ export const AdminDashboard = () => {
   const summary = useMemo(() => {
     const base = {
       sections: 0,
+      tests: 0,
       questions: 0,
       errors: 0,
       byType: {} as Partial<Record<QuestionType, number>>,
     };
     if (!cert) return base;
     base.sections = cert.sections.length;
-    cert.sections.forEach((section) => {
-      section.questions.forEach((q) => {
+    base.tests = cert.tests.length;
+    cert.tests.forEach((test) => {
+      test.questions.forEach((q) => {
         base.questions += 1;
         base.byType[q.type] = (base.byType[q.type] ?? 0) + 1;
-        if (!validations[q.id]?.valid) base.errors += 1;
+        if (!validations[`${test.id}:${q.id}`]?.valid) base.errors += 1;
       });
     });
     return base;
@@ -462,7 +520,7 @@ export const AdminDashboard = () => {
           setRawJson(text);
           setParseError(null);
           setActiveStep(1);
-          setExpandedSection(editable.sections[0]?.id ?? null);
+          setExpandedTest(editable.tests[0]?.id ?? null);
           resolve();
         } catch (err) {
           reject(err);
@@ -504,7 +562,7 @@ export const AdminDashboard = () => {
     setParseError(null);
     setPublishError(null);
     setSuccessMessage(null);
-    setExpandedSection(null);
+    setExpandedTest(null);
     setActiveStep(0);
   };
 
@@ -538,28 +596,38 @@ export const AdminDashboard = () => {
         isPublished: true,
       });
 
-      let totalQuestions = 0;
+      // Namespace section/test doc ids by cert so ids reused across certs
+      // (sec-1, test-1, …) don't collide and overwrite one another.
       certData.sections.forEach((section) => {
-        // Namespace section doc id by cert so ids reused across certs
-        // (sec-1, sec-2, …) don't collide and overwrite one another.
         const sectionDocId = `${certData.id}__${section.id}`;
-        const sectionRef = doc(db, 'sections', sectionDocId);
-        batch.set(sectionRef, {
+        batch.set(doc(db, 'sections', sectionDocId), {
           id: sectionDocId,
           certificationId: certData.id,
           title: section.title,
           order: section.order,
         });
+      });
 
-        section.questions.forEach((question) => {
+      let totalQuestions = 0;
+      certData.tests.forEach((test) => {
+        const testDocId = `${certData.id}__${test.id}`;
+        batch.set(doc(db, 'tests', testDocId), {
+          id: testDocId,
+          certificationId: certData.id,
+          title: test.title,
+          order: test.order,
+        });
+
+        test.questions.forEach((question) => {
           totalQuestions += 1;
           // Deterministic question doc id → republishing overwrites instead
           // of duplicating.
-          const questionRef = doc(db, 'questions', `${certData.id}__${question.id}`);
+          const questionRef = doc(db, 'questions', `${testDocId}__${question.id}`);
           batch.set(questionRef, {
             id: question.id,
             certificationId: certData.id,
-            sectionId: sectionDocId,
+            sectionId: `${certData.id}__${question.sectionId}`,
+            testId: testDocId,
             type: question.type,
             content: question.content,
             options: question.options || null,
@@ -579,8 +647,8 @@ export const AdminDashboard = () => {
       );
       await Promise.race([commitPromise, timeoutPromise]);
       setSuccessMessage(
-        `Successfully published "${certData.title}" with ${certData.sections.length} section${
-          certData.sections.length === 1 ? '' : 's'
+        `Successfully published "${certData.title}" with ${certData.tests.length} test${
+          certData.tests.length === 1 ? '' : 's'
         } and ${totalQuestions} question${totalQuestions === 1 ? '' : 's'}.`,
       );
       setActiveStep(2);
@@ -620,9 +688,33 @@ export const AdminDashboard = () => {
     const nextOrder = cert.sections.length
       ? Math.max(...cert.sections.map((s) => s.order)) + 1
       : 1;
-    const created = makeBlankSection(nextOrder);
-    setCert({ ...cert, sections: [...cert.sections, created] });
-    setExpandedSection(created.id);
+    setCert({ ...cert, sections: [...cert.sections, makeBlankSection(nextOrder)] });
+  };
+
+  const updateTest = useCallback((idx: number, next: EditableTest) => {
+    setCert((prev) => {
+      if (!prev) return prev;
+      const tests = [...prev.tests];
+      tests[idx] = next;
+      return { ...prev, tests };
+    });
+  }, []);
+
+  const deleteTest = useCallback((idx: number) => {
+    setCert((prev) => {
+      if (!prev) return prev;
+      return { ...prev, tests: prev.tests.filter((_, i) => i !== idx) };
+    });
+  }, []);
+
+  const addTest = () => {
+    if (!cert) return;
+    const nextOrder = cert.tests.length
+      ? Math.max(...cert.tests.map((t) => t.order)) + 1
+      : 1;
+    const created = makeBlankTest(nextOrder);
+    setCert({ ...cert, tests: [...cert.tests, created] });
+    setExpandedTest(created.id);
   };
 
   return (
@@ -764,7 +856,8 @@ export const AdminDashboard = () => {
                 </Typography>
               </Box>
               <Stack direction="row" spacing={1.5} sx={{ flexWrap: 'wrap' }}>
-                <Chip label={`${summary.sections} section${summary.sections === 1 ? '' : 's'}`} />
+                <Chip label={`${summary.tests} test${summary.tests === 1 ? '' : 's'}`} />
+                <Chip label={`${summary.sections} domain${summary.sections === 1 ? '' : 's'}`} />
                 <Chip label={`${summary.questions} question${summary.questions === 1 ? '' : 's'}`} />
                 <Chip
                   color={summary.errors === 0 ? 'success' : 'error'}
@@ -852,29 +945,96 @@ export const AdminDashboard = () => {
               sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}
             >
               <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                Sections &amp; questions
+                Domains
               </Typography>
               <Button startIcon={<Add />} variant="outlined" onClick={addSection}>
-                Add section
+                Add domain
               </Button>
             </Stack>
 
             {cert.sections.length === 0 ? (
               <Alert severity="info">
-                No sections yet. Add a section to begin editing questions.
+                No domains yet. Domains are the topic areas questions are tagged with.
               </Alert>
             ) : (
-              cert.sections.map((section, idx) => (
-                <SectionEditor
-                  key={section.id}
-                  section={section}
+              <Stack spacing={1}>
+                {cert.sections.map((section, idx) => (
+                  <Stack
+                    key={idx}
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={2}
+                    sx={{ alignItems: 'center' }}
+                  >
+                    <TextField
+                      label="Domain ID"
+                      size="small"
+                      value={section.id}
+                      onChange={(e) => updateSection(idx, { ...section, id: e.target.value })}
+                      sx={{ flex: 1 }}
+                    />
+                    <TextField
+                      label="Domain title"
+                      size="small"
+                      value={section.title}
+                      onChange={(e) => updateSection(idx, { ...section, title: e.target.value })}
+                      sx={{ flex: 2 }}
+                    />
+                    <TextField
+                      label="Order"
+                      type="number"
+                      size="small"
+                      value={section.order}
+                      onChange={(e) =>
+                        updateSection(idx, { ...section, order: Number(e.target.value) || 0 })
+                      }
+                      sx={{ width: 100 }}
+                    />
+                    <Tooltip title="Delete domain">
+                      <IconButton
+                        color="error"
+                        onClick={() => deleteSection(idx)}
+                        aria-label="delete domain"
+                      >
+                        <Delete />
+                      </IconButton>
+                    </Tooltip>
+                  </Stack>
+                ))}
+              </Stack>
+            )}
+          </Paper>
+
+          <Paper sx={{ p: { xs: 2, sm: 3 } }}>
+            <Stack
+              direction="row"
+              spacing={2}
+              sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}
+            >
+              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                Tests &amp; questions
+              </Typography>
+              <Button startIcon={<Add />} variant="outlined" onClick={addTest}>
+                Add test
+              </Button>
+            </Stack>
+
+            {cert.tests.length === 0 ? (
+              <Alert severity="info">
+                No tests yet. Add a test to begin editing questions.
+              </Alert>
+            ) : (
+              cert.tests.map((test, idx) => (
+                <TestEditor
+                  key={test.id}
+                  test={test}
+                  sections={cert.sections}
                   validations={validations}
-                  expanded={expandedSection === section.id}
+                  expanded={expandedTest === test.id}
                   onToggle={() =>
-                    setExpandedSection((curr) => (curr === section.id ? null : section.id))
+                    setExpandedTest((curr) => (curr === test.id ? null : test.id))
                   }
-                  onChange={(next) => updateSection(idx, next)}
-                  onDelete={() => deleteSection(idx)}
+                  onChange={(next) => updateTest(idx, next)}
+                  onDelete={() => deleteTest(idx)}
                 />
               ))
             )}

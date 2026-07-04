@@ -8,10 +8,33 @@
     {
       "id": "sec-1",
       "title": "Data Ingestion and Transformation",
+      "order": 1
+    },
+    {
+      "id": "sec-2",
+      "title": "Data Store Management",
+      "order": 2
+    },
+    {
+      "id": "sec-3",
+      "title": "Data Operations and Support",
+      "order": 3
+    },
+    {
+      "id": "sec-4",
+      "title": "Data Security and Governance",
+      "order": 4
+    }
+  ],
+  "tests": [
+    {
+      "id": "test-1",
+      "title": "Practice Test 1",
       "order": 1,
       "questions": [
         {
           "id": "q-1",
+          "sectionId": "sec-1",
           "type": "single-choice",
           "content": "A company needs to ingest clickstream data in near real time and apply lightweight transformations before loading it into Amazon S3. Which service is the BEST fit?",
           "options": [
@@ -25,6 +48,7 @@
         },
         {
           "id": "q-2",
+          "sectionId": "sec-1",
           "type": "single-choice",
           "content": "You need to run a complex, serverless Apache Spark ETL job that automatically discovers schema and writes results to an S3-based data lake. Which AWS service should you use?",
           "options": [
@@ -35,16 +59,10 @@
           ],
           "correctAnswer": "AWS Glue",
           "explanation": "AWS Glue is a serverless ETL service that includes a Data Catalog for schema discovery and managed Spark jobs, removing the need to provision and manage clusters."
-        }
-      ]
-    },
-    {
-      "id": "sec-2",
-      "title": "Data Store Management",
-      "order": 2,
-      "questions": [
+        },
         {
           "id": "q-3",
+          "sectionId": "sec-2",
           "type": "single-choice",
           "content": "A data engineering team needs a fully managed data warehouse to run complex analytical SQL queries across petabytes of structured data. Which service should they choose?",
           "options": [
@@ -58,6 +76,7 @@
         },
         {
           "id": "q-4",
+          "sectionId": "sec-2",
           "type": "single-choice",
           "content": "Which S3 storage class is MOST cost-effective for data that is accessed once a quarter but must be retrievable within milliseconds?",
           "options": [
@@ -68,16 +87,10 @@
           ],
           "correctAnswer": "S3 Standard-Infrequent Access (S3 Standard-IA)",
           "explanation": "S3 Standard-IA offers lower storage costs than S3 Standard for infrequently accessed data while still providing millisecond access, unlike the Glacier tiers which have retrieval delays."
-        }
-      ]
-    },
-    {
-      "id": "sec-3",
-      "title": "Data Operations and Support",
-      "order": 3,
-      "questions": [
+        },
         {
           "id": "q-5",
+          "sectionId": "sec-3",
           "type": "single-choice",
           "content": "You need to orchestrate a series of dependent ETL jobs across Glue, Lambda, and EMR with conditional branching and retries. Which service should you use?",
           "options": [
@@ -88,16 +101,10 @@
           ],
           "correctAnswer": "AWS Step Functions",
           "explanation": "AWS Step Functions allows you to coordinate multiple AWS services into serverless workflows with built-in support for branching logic, error handling, and retries."
-        }
-      ]
-    },
-    {
-      "id": "sec-4",
-      "title": "Data Security and Governance",
-      "order": 4,
-      "questions": [
+        },
         {
           "id": "q-6",
+          "sectionId": "sec-4",
           "type": "single-choice",
           "content": "A company wants to discover and classify sensitive data, such as PII, stored in Amazon S3 buckets automatically. Which service should they use?",
           "options": [

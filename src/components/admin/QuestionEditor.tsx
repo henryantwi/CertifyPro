@@ -30,12 +30,14 @@ import {
   QUESTION_TYPES,
   QUESTION_TYPE_LABELS,
   type EditableQuestion,
+  type EditableSection,
   type QuestionValidation,
 } from './types';
 
 interface QuestionEditorProps {
   question: EditableQuestion;
   index: number;
+  sections: EditableSection[];
   validation: QuestionValidation;
   onChange: (next: EditableQuestion) => void;
   onDelete: () => void;
@@ -51,6 +53,7 @@ const TYPES_WITH_OPTIONS: QuestionType[] = [
 const QuestionEditorInner = ({
   question,
   index,
+  sections,
   validation,
   onChange,
   onDelete,
@@ -653,6 +656,21 @@ const QuestionEditorInner = ({
               {QUESTION_TYPES.map((t) => (
                 <MenuItem key={t} value={t}>
                   {QUESTION_TYPE_LABELS[t]}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          <FormControl size="small" sx={{ flex: 1 }}>
+            <InputLabel>Domain</InputLabel>
+            <Select
+              label="Domain"
+              value={sections.some((s) => s.id === question.sectionId) ? question.sectionId : ''}
+              onChange={(e) => updateField('sectionId', e.target.value)}
+            >
+              <MenuItem value="">(none)</MenuItem>
+              {sections.map((s) => (
+                <MenuItem key={s.id} value={s.id}>
+                  {s.title || s.id}
                 </MenuItem>
               ))}
             </Select>

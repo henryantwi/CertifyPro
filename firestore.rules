@@ -39,6 +39,11 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+
+    match /tests/{testId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
     
     match /attempts/{attemptId} {
       allow read: if isSignedIn() && resource.data.userId == request.auth.uid;

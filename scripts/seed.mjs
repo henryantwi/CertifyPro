@@ -1,12 +1,17 @@
 /**
- * Seed certifications/sections/questions into Firestore from JSON exam files.
+ * Seed certifications/sections/tests/questions into Firestore from JSON exam files.
  *
  * Usage:
  *   node scripts/seed.mjs sample-exams/*.json
  *
- * Auth: uses Application Default Credentials (gcloud auth application-default
- * login). Runs with admin privileges, so it bypasses Firestore rules.
- * Mirrors the field mapping in AdminDashboard's publish flow.
+ * JSON shape (new): { id, provider, title, description, imageUrl?,
+ *   sections: [{id,title,order}],                 // topic domains
+ *   tests: [{id,title,order, questions: [...]}] } // pickable practice tests
+ * Legacy shape (sections contain questions) is treated as one implicit test-1.
+ *
+ * Auth: Application Default Credentials (gcloud auth application-default login).
+ * Runs with admin privileges (bypasses rules). Mirrors AdminDashboard's publish
+ * field mapping. Idempotent: deterministic doc ids overwrite on re-run.
  */
 import { readFileSync } from 'node:fs';
 import { initializeApp, applicationDefault } from 'firebase-admin/app';
@@ -36,10 +41,9 @@ for (const file of files) {
     isPublished: true,
   });
 
-  let qCount = 0;
+  // Sections = topic domains. New shape: bare {id,title,order}.
+  // Legacy shape: sections carry questions — wrapped into an implicit test below.
   for (const [sIdx, section] of (cert.sections || []).entries()) {
-    // Namespace the section doc id by cert so ids reused across exams
-    // (sec-1, sec-2, …) don't collide and overwrite each other.
     const sectionId = `${cert.id}__${section.id ?? `sec-${sIdx + 1}`}`;
     batch.set(db.collection('sections').doc(sectionId), {
       id: sectionId,
@@ -47,15 +51,43 @@ for (const file of files) {
       title: section.title,
       order: typeof section.order === 'number' ? section.order : sIdx + 1,
     });
+  }
 
-    for (const q of section.questions || []) {
+  // Normalize: legacy files (questions nested in sections) → one implicit test.
+  const tests =
+    Array.isArray(cert.tests) && cert.tests.length > 0
+      ? cert.tests
+      : [
+          {
+            id: 'test-1',
+            title: 'Practice Test 1',
+            order: 1,
+            questions: (cert.sections || []).flatMap((s, sIdx) =>
+              (s.questions || []).map((q) => ({
+                ...q,
+                sectionId: q.sectionId ?? s.id ?? `sec-${sIdx + 1}`,
+              })),
+            ),
+          },
+        ];
+
+  let qCount = 0;
+  for (const [tIdx, test] of tests.entries()) {
+    const testDocId = `${cert.id}__${test.id ?? `test-${tIdx + 1}`}`;
+    batch.set(db.collection('tests').doc(testDocId), {
+      id: testDocId,
+      certificationId: cert.id,
+      title: test.title ?? `Practice Test ${tIdx + 1}`,
+      order: typeof test.order === 'number' ? test.order : tIdx + 1,
+    });
+
+    for (const q of test.questions || []) {
       qCount++;
-      // Deterministic question doc id → re-running the seed overwrites
-      // instead of duplicating.
-      batch.set(db.collection('questions').doc(`${cert.id}__${q.id}`), {
+      batch.set(db.collection('questions').doc(`${testDocId}__${q.id}`), {
         id: q.id,
         certificationId: cert.id,
-        sectionId,
+        sectionId: `${cert.id}__${q.sectionId}`,
+        testId: testDocId,
         type: q.type,
         content: q.content,
         options: q.options ?? null,
@@ -70,7 +102,9 @@ for (const file of files) {
   }
 
   await batch.commit();
-  console.log(`✓ ${cert.id}: ${(cert.sections || []).length} sections, ${qCount} questions`);
+  console.log(
+    `✓ ${cert.id}: ${(cert.sections || []).length} sections, ${tests.length} tests, ${qCount} questions`,
+  );
 }
 
 console.log('Done.');

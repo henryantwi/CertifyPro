@@ -1,10 +1,10 @@
-import { Box, Typography, Button, Paper, Stack, Divider, List, ListItem, ListItemText, ListItemIcon, Skeleton, Alert } from '@mui/material';
+import { Box, Typography, Button, Paper, Stack, Divider, List, ListItem, ListItemText, ListItemIcon, Skeleton, Alert, Card, CardContent, Chip } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { Certification, Section } from '../types';
+import { Certification, Section, Test } from '../types';
 import { useParams, useNavigate } from 'react-router';
-import { PlayArrow, Assessment, CheckCircle } from '@mui/icons-material';
+import { PlayArrow, Assessment, CheckCircle, Quiz } from '@mui/icons-material';
 
 export const CertificationDetails = () => {
   const { id } = useParams<{ id: string }>();
@@ -45,6 +45,19 @@ export const CertificationDetails = () => {
       const q = query(collection(db, 'sections'), where('certificationId', '==', id));
       const querySnapshot = await getDocs(q);
       const docs = querySnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Section));
+      docs.sort((a, b) => a.order - b.order);
+      return docs;
+    },
+  });
+
+  const { data: tests, isLoading: testsLoading } = useQuery({
+    queryKey: ['tests', id],
+    retry: false,
+    queryFn: async () => {
+      if (!id || id === 'demo') return [] as Test[];
+      const q = query(collection(db, 'tests'), where('certificationId', '==', id));
+      const querySnapshot = await getDocs(q);
+      const docs = querySnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Test));
       docs.sort((a, b) => a.order - b.order);
       return docs;
     },
@@ -97,28 +110,79 @@ export const CertificationDetails = () => {
         <Typography variant="h3" fontWeight="bold" gutterBottom>{cert.title}</Typography>
         <Typography variant="h6" sx={{ opacity: 0.9, mb: 4 }}>{cert.description}</Typography>
         
-        <Stack direction="row" spacing={2}>
-          <Button 
-            variant="contained" 
-            color="secondary" 
-            size="large" 
-            startIcon={<PlayArrow />}
-            onClick={() => navigate(`/practice/${cert.id}`)}
-            sx={{ fontWeight: 'bold' }}
-          >
-            Practice Mode
-          </Button>
-          <Button 
-            variant="outlined" 
-            size="large" 
-            startIcon={<Assessment />}
-            onClick={() => navigate(`/exam/${cert.id}`)}
-            sx={{ color: 'white', borderColor: 'white', '&:hover': { borderColor: 'white', bgcolor: 'rgba(255,255,255,0.1)' } }}
-          >
-            Exam Simulation
-          </Button>
-        </Stack>
+        {/* Direct buttons only for legacy certs without named tests */}
+        {!testsLoading && (tests?.length ?? 0) === 0 && (
+          <Stack direction="row" spacing={2}>
+            <Button
+              variant="contained"
+              color="secondary"
+              size="large"
+              startIcon={<PlayArrow />}
+              onClick={() => navigate(`/practice/${cert.id}`)}
+              sx={{ fontWeight: 'bold' }}
+            >
+              Practice Mode
+            </Button>
+            <Button
+              variant="outlined"
+              size="large"
+              startIcon={<Assessment />}
+              onClick={() => navigate(`/exam/${cert.id}`)}
+              sx={{ color: 'white', borderColor: 'white', '&:hover': { borderColor: 'white', bgcolor: 'rgba(255,255,255,0.1)' } }}
+            >
+              Exam Simulation
+            </Button>
+          </Stack>
+        )}
       </Paper>
+
+      {(testsLoading || (tests?.length ?? 0) > 0) && (
+        <>
+          <Typography variant="h5" sx={{ fontWeight: 'bold', mb: 2 }}>Practice Tests</Typography>
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '1fr 1fr 1fr' },
+              gap: 2,
+              mb: 4,
+            }}
+          >
+            {testsLoading
+              ? [0, 1].map(i => <Skeleton key={i} variant="rounded" height={140} />)
+              : tests!.map(test => (
+                  <Card key={test.id} variant="outlined">
+                    <CardContent>
+                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1.5 }}>
+                        <Quiz color="primary" />
+                        <Typography variant="h6" sx={{ fontWeight: 600, flex: 1 }}>
+                          {test.title}
+                        </Typography>
+                        <Chip label={`#${test.order}`} size="small" variant="outlined" />
+                      </Stack>
+                      <Stack direction="row" spacing={1.5}>
+                        <Button
+                          variant="contained"
+                          size="small"
+                          startIcon={<PlayArrow />}
+                          onClick={() => navigate(`/practice/${cert.id}/${test.id}`)}
+                        >
+                          Practice
+                        </Button>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          startIcon={<Assessment />}
+                          onClick={() => navigate(`/exam/${cert.id}/${test.id}`)}
+                        >
+                          Exam
+                        </Button>
+                      </Stack>
+                    </CardContent>
+                  </Card>
+                ))}
+          </Box>
+        </>
+      )}
 
       <Typography variant="h5" sx={{ fontWeight: 'bold', mb: 2 }}>Curriculum Domains</Typography>
       <Paper sx={{ mb: 4 }}>

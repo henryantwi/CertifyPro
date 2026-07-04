@@ -112,9 +112,9 @@ export default function App() {
               {/* Public Routes */}
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<Login />} />
-              <Route path="/practice/:id" element={<PracticeSession />} />
+              <Route path="/practice/:id/:testId?" element={<PracticeSession />} />
               <Route
-                path="/exam/:id"
+                path="/exam/:id/:testId?"
                 element={
                   <ProtectedRoute>
                     <ExamSession />

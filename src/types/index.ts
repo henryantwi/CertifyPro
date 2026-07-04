@@ -21,6 +21,14 @@ export interface Section {
   order: number;
 }
 
+/** A named practice test under a certification (e.g. "Practice Test 1"). */
+export interface Test {
+  id: string;
+  certificationId: string;
+  title: string;
+  order: number;
+}
+
 export type QuestionType =
   | 'single-choice'
   | 'multiple-choice'
@@ -61,6 +69,8 @@ export interface Question {
   id: string;
   certificationId: string;
   sectionId: string;
+  /** Namespaced test doc id (`${certId}__${testId}`). Absent on legacy questions. */
+  testId?: string;
   type: QuestionType;
   content: string;
   options?: any; // choice list (single/multiple/drag/code-snippet)
@@ -87,6 +97,10 @@ export interface Attempt {
   id: string;
   userId: string;
   certificationId: string;
+  /** Namespaced test doc id the attempt was taken on. Absent on legacy attempts. */
+  testId?: string;
+  /** Denormalized test title for display without an extra fetch. */
+  testTitle?: string;
   mode: 'practice' | 'exam';
   startTime: string;
   endTime?: string;

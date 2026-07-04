@@ -2,6 +2,8 @@ import type { QuestionType, HotspotRegion, MatchPair, SubQuestion } from '../../
 
 export interface EditableQuestion {
   id: string;
+  /** Raw (un-namespaced) domain/section id this question covers. */
+  sectionId: string;
   type: QuestionType;
   content: string;
   options: string[];
@@ -16,7 +18,15 @@ export interface EditableQuestion {
   subQuestions?: SubQuestion[];
 }
 
+/** Topic domain (display + per-domain scoring). Questions live under tests. */
 export interface EditableSection {
+  id: string;
+  title: string;
+  order: number;
+}
+
+/** A pickable practice test containing questions. */
+export interface EditableTest {
   id: string;
   title: string;
   order: number;
@@ -30,6 +40,7 @@ export interface EditableCertification {
   description: string;
   imageUrl?: string;
   sections: EditableSection[];
+  tests: EditableTest[];
 }
 
 export interface QuestionValidation {

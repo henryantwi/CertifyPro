@@ -380,6 +380,7 @@ export const AnalyticsPage = () => {
               >
                 <Typography variant="body2" noWrap>
                   {certMap?.[a.certificationId] || a.certificationId}
+                  {a.testTitle ? ` — ${a.testTitle}` : ''}
                 </Typography>
                 <Chip
                   label={a.mode === 'exam' ? 'Exam' : 'Practice'}

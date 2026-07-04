@@ -1,6 +1,10 @@
-import { Box, Typography, Paper, Button, Chip, Divider, IconButton, Stack } from '@mui/material';
+import { useMemo, useState } from 'react';
+import { Box, Typography, Paper, Button, Chip, Divider, IconButton, Stack, ToggleButton, ToggleButtonGroup, LinearProgress } from '@mui/material';
 import { CheckCircle, Cancel, HelpOutlined, Bookmark, BookmarkBorder } from '@mui/icons-material';
-import { Question } from '../../types';
+import { useQuery } from '@tanstack/react-query';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db } from '../../firebase/config';
+import { Question, Section } from '../../types';
 import { QuestionRenderer } from '../questions/QuestionRenderer';
 import { useBookmarks } from '../../hooks/useBookmarks';
 import { isAnswerCorrect, isAnswered } from '../../lib/scoring';
@@ -26,12 +30,51 @@ export const ResultsReview = ({
   onGoToCatalog,
 }: Props) => {
   const { isBookmarked, toggleBookmark } = useBookmarks(certificationId);
+  const [reviewFilter, setReviewFilter] = useState<'all' | 'incorrect'>('all');
 
   const passed = score >= 70;
   const correct = questions.filter(q => isAnswerCorrect(q, answers[q.id])).length;
   const answered = questions.filter(q => isAnswered(q, answers[q.id])).length;
   const incorrect = answered - correct;
   const unanswered = questions.length - answered;
+
+  // Domain titles for the per-domain breakdown (cached by CertificationDetails).
+  const { data: sections } = useQuery({
+    queryKey: ['sections', certificationId],
+    enabled: !!certificationId && certificationId !== 'demo',
+    queryFn: async () => {
+      const q = query(collection(db, 'sections'), where('certificationId', '==', certificationId));
+      const snap = await getDocs(q);
+      const docs = snap.docs.map(d => ({ id: d.id, ...d.data() } as Section));
+      docs.sort((a, b) => a.order - b.order);
+      return docs;
+    },
+  });
+
+  // Per-domain score — mirrors real cert exam score reports.
+  const domainStats = useMemo(() => {
+    const bySection = new Map<string, { total: number; correct: number }>();
+    questions.forEach(q => {
+      if (!q.sectionId) return;
+      const s = bySection.get(q.sectionId) ?? { total: 0, correct: 0 };
+      s.total += 1;
+      if (isAnswerCorrect(q, answers[q.id])) s.correct += 1;
+      bySection.set(q.sectionId, s);
+    });
+    return [...bySection.entries()]
+      .map(([sectionId, s]) => ({
+        sectionId,
+        title: sections?.find(sec => sec.id === sectionId)?.title ?? null,
+        ...s,
+        pct: Math.round((s.correct / s.total) * 100),
+      }))
+      .filter(d => d.title !== null);
+  }, [questions, answers, sections]);
+
+  const reviewQuestions =
+    reviewFilter === 'incorrect'
+      ? questions.filter(q => !isAnswerCorrect(q, answers[q.id]))
+      : questions;
 
   return (
     <Box>
@@ -106,12 +149,64 @@ export const ResultsReview = ({
         </Stack>
       </Paper>
 
-      {/* Per-question breakdown */}
-      <Typography variant="h5" sx={{ fontWeight: 'bold', mb: 3 }}>
-        Detailed Review
-      </Typography>
+      {/* Per-domain score breakdown */}
+      {domainStats.length > 0 && (
+        <Paper sx={{ p: 3, mb: 4 }} variant="outlined">
+          <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 2 }}>
+            Score by Domain
+          </Typography>
+          <Stack spacing={2}>
+            {domainStats.map(d => (
+              <Box key={d.sectionId}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
+                  <Typography variant="body2">{d.title}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {d.correct}/{d.total} · {d.pct}%
+                  </Typography>
+                </Box>
+                <LinearProgress
+                  variant="determinate"
+                  value={d.pct}
+                  color={d.pct >= 70 ? 'success' : d.pct >= 40 ? 'warning' : 'error'}
+                  sx={{ height: 8, borderRadius: 4 }}
+                />
+              </Box>
+            ))}
+          </Stack>
+        </Paper>
+      )}
 
-      {questions.map((q, index) => {
+      {/* Per-question breakdown */}
+      <Stack
+        direction="row"
+        spacing={2}
+        sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 3 }}
+      >
+        <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
+          Detailed Review
+        </Typography>
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={reviewFilter}
+          onChange={(_, v) => v && setReviewFilter(v)}
+        >
+          <ToggleButton value="all">All ({questions.length})</ToggleButton>
+          <ToggleButton value="incorrect">
+            Needs review ({questions.length - correct})
+          </ToggleButton>
+        </ToggleButtonGroup>
+      </Stack>
+
+      {reviewQuestions.length === 0 && (
+        <Paper variant="outlined" sx={{ p: 4, textAlign: 'center', mb: 3 }}>
+          <Typography color="text.secondary">
+            Nothing to review — every question was answered correctly. 🎉
+          </Typography>
+        </Paper>
+      )}
+
+      {reviewQuestions.map((q) => {
         const userAnswer = answers[q.id];
         const answered_ = isAnswered(q, userAnswer);
         const correct_ = answered_ && isAnswerCorrect(q, userAnswer);
@@ -136,7 +231,7 @@ export const ResultsReview = ({
                   <Cancel sx={{ color: 'error.main' }} />
                 )}
                 <Typography variant="subtitle2" color="text.secondary">
-                  Question {index + 1} of {questions.length}
+                  Question {questions.indexOf(q) + 1} of {questions.length}
                 </Typography>
                 <Chip
                   label={skipped ? 'Skipped' : correct_ ? 'Correct' : 'Incorrect'}

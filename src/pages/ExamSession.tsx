@@ -40,9 +40,10 @@ import {
   FullscreenExit,
 } from '@mui/icons-material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
+import { collection, query, where, getDocs, getDoc, doc, addDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { Question } from '../types';
+import { Question, Test } from '../types';
+import { sampleN } from '../lib/random';
 import { useParams, useNavigate } from 'react-router';
 import { useBookmarks } from '../hooks/useBookmarks';
 import { ResultsReview } from '../components/results/ResultsReview';
@@ -63,7 +64,8 @@ const MIN_DURATION = 1;
 const MAX_DURATION = 300;
 const WARNING_THRESHOLDS_MIN = [10, 5, 1];
 
-const storageKey = (certId: string) => `exam-start-${certId}`;
+// Keyed by test when one is chosen so per-test exams resume independently.
+const storageKey = (scopeId: string) => `exam-start-${scopeId}`;
 
 const computeRecommendedMinutes = (numQuestions: number): number => {
   if (numQuestions <= 0) return 30;
@@ -71,15 +73,6 @@ const computeRecommendedMinutes = (numQuestions: number): number => {
   return Math.min(MAX_DURATION, Math.max(15, raw));
 };
 
-const sampleN = <T,>(arr: T[], n: number): T[] => {
-  if (n >= arr.length) return [...arr];
-  const result = [...arr];
-  for (let i = 0; i < n; i++) {
-    const j = i + Math.floor(Math.random() * (result.length - i));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result.slice(0, n);
-};
 
 interface PersistedExam {
   startEpochMs: number;
@@ -88,7 +81,7 @@ interface PersistedExam {
 }
 
 export const ExamSession = () => {
-  const { id } = useParams<{ id: string }>();
+  const { id, testId } = useParams<{ id: string; testId?: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
 
@@ -144,12 +137,25 @@ export const ExamSession = () => {
   const queryClient = useQueryClient();
   const { isFullscreen, toggle: toggleFullscreen } = useFullscreen();
   const { data: questions, isLoading } = useQuery({
-    queryKey: ['questions', id],
+    queryKey: ['questions', testId ?? id],
     queryFn: async () => {
       if (!id) return [] as Question[];
-      const q = query(collection(db, 'questions'), where('certificationId', '==', id));
+      // testId is namespaced (`${certId}__${testId}`), globally unique — no
+      // certificationId clause needed (avoids a composite index).
+      const q = testId
+        ? query(collection(db, 'questions'), where('testId', '==', testId))
+        : query(collection(db, 'questions'), where('certificationId', '==', id));
       const querySnapshot = await getDocs(q);
       return querySnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Question));
+    },
+  });
+
+  const { data: test } = useQuery({
+    queryKey: ['test', testId],
+    enabled: !!testId,
+    queryFn: async () => {
+      const snap = await getDoc(doc(db, 'tests', testId!));
+      return snap.exists() ? ({ id: snap.id, ...snap.data() } as Test) : null;
     },
   });
 
@@ -212,7 +218,7 @@ export const ExamSession = () => {
       commitCurrentQuestionTime();
       const finalScore = calculateScore(examQuestionsRef.current, answers);
       setScore(finalScore);
-      if (id) sessionStorage.removeItem(storageKey(id));
+      if (id) sessionStorage.removeItem(storageKey(testId ?? id));
 
       // Show results immediately — never block the UI on Firestore
       setSubmitting(false);
@@ -226,6 +232,8 @@ export const ExamSession = () => {
           const savePromise = addDoc(collection(db, 'attempts'), {
             userId: user.uid,
             certificationId: id,
+            testId: testId ?? null,
+            testTitle: test?.title ?? null,
             mode: 'exam',
             startTime: startIso,
             endTime: new Date().toISOString(),
@@ -254,7 +262,7 @@ export const ExamSession = () => {
         }
       }
     },
-    [answers, commitCurrentQuestionTime, durationMinutes, id, startEpochMs, user, queryClient]
+    [answers, commitCurrentQuestionTime, durationMinutes, id, testId, test, startEpochMs, user, queryClient]
   );
 
   const handleTimeUp = useCallback(() => {
@@ -272,13 +280,13 @@ export const ExamSession = () => {
     if (restoreCheckedRef.current) return;
     if (!id || !questions) return;
     restoreCheckedRef.current = true;
-    const raw = sessionStorage.getItem(storageKey(id));
+    const raw = sessionStorage.getItem(storageKey(testId ?? id));
     if (!raw) return;
     let parsed: PersistedExam | null = null;
     try {
       parsed = JSON.parse(raw) as PersistedExam;
     } catch {
-      sessionStorage.removeItem(storageKey(id));
+      sessionStorage.removeItem(storageKey(testId ?? id));
       return;
     }
     if (
@@ -287,12 +295,12 @@ export const ExamSession = () => {
       typeof parsed.totalDurationMs !== 'number' ||
       !Array.isArray(parsed.questionIds)
     ) {
-      sessionStorage.removeItem(storageKey(id));
+      sessionStorage.removeItem(storageKey(testId ?? id));
       return;
     }
     const remaining = parsed.totalDurationMs - (Date.now() - parsed.startEpochMs);
     if (remaining <= 0) {
-      sessionStorage.removeItem(storageKey(id));
+      sessionStorage.removeItem(storageKey(testId ?? id));
       return;
     }
     const byId = new Map(questions.map(q => [q.id, q]));
@@ -300,7 +308,7 @@ export const ExamSession = () => {
       .map(qid => byId.get(qid))
       .filter((q): q is Question => Boolean(q));
     if (restored.length === 0) {
-      sessionStorage.removeItem(storageKey(id));
+      sessionStorage.removeItem(storageKey(testId ?? id));
       return;
     }
     timePerQuestionRef.current = {};
@@ -321,14 +329,14 @@ export const ExamSession = () => {
   useEffect(() => {
     if (!id) return;
     if (phase === 'setup' || phase === 'results') {
-      sessionStorage.removeItem(storageKey(id));
+      sessionStorage.removeItem(storageKey(testId ?? id));
     }
   }, [phase, id]);
 
   // Clear on unmount too.
   useEffect(() => {
     return () => {
-      if (id) sessionStorage.removeItem(storageKey(id));
+      if (id) sessionStorage.removeItem(storageKey(testId ?? id));
     };
   }, [id]);
 
@@ -427,7 +435,7 @@ export const ExamSession = () => {
         totalDurationMs: totalMs,
         questionIds: sampled.map(q => q.id),
       };
-      sessionStorage.setItem(storageKey(id), JSON.stringify(payload));
+      sessionStorage.setItem(storageKey(testId ?? id), JSON.stringify(payload));
     }
 
     setPhase('running');
@@ -439,7 +447,7 @@ export const ExamSession = () => {
   };
 
   const handleReturnToSetup = () => {
-    if (id) sessionStorage.removeItem(storageKey(id));
+    if (id) sessionStorage.removeItem(storageKey(testId ?? id));
     resetExamState();
     setPhase('setup');
   };

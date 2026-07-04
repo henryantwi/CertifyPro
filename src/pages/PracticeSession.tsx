@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Box, Typography, Button, Paper, CircularProgress, Stack, Drawer, List, ListItem, ListItemButton, Divider, IconButton, Alert, AlertTitle, LinearProgress } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { collection, query, where, getDocs, getDoc, doc, addDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { Question } from '../types';
+import { Question, Test } from '../types';
+import { sampleN } from '../lib/random';
 import { useParams, useNavigate } from 'react-router';
 import { ChevronLeft, ChevronRight, BookmarkBorder, Bookmark, Flag, Close, ArrowBack } from '@mui/icons-material';
 import { QuestionRenderer } from '../components/questions/QuestionRenderer';
@@ -16,10 +17,12 @@ import { calculateScore, isAnswerCorrect, isAnswered } from '../lib/scoring';
 import { useAppStore } from '../store/useStore';
 
 export const PracticeSession = () => {
-  const { id } = useParams<{ id: string }>();
+  const { id, testId } = useParams<{ id: string; testId?: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  
+  const queryClient = useQueryClient();
+  const startTimeRef = useRef<string>(new Date().toISOString());
+
   const { isBookmarked, toggleBookmark } = useBookmarks(id || '');
   const successConfetti = useAppStore((s) => s.notifications.successConfetti);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -31,7 +34,7 @@ export const PracticeSession = () => {
   const [score, setScore] = useState(0);
 
   const { data: questions, isLoading } = useQuery({
-    queryKey: ['questions', id],
+    queryKey: ['questions', testId ?? id],
     queryFn: async () => {
       if (!id) return [];
       if (id === 'demo') {
@@ -87,10 +90,25 @@ export const PracticeSession = () => {
         ] as Question[];
       }
       
-      const q = query(collection(db, 'questions'), where('certificationId', '==', id));
+      // testId is namespaced (`${certId}__${testId}`), globally unique — no
+      // certificationId clause needed (avoids a composite index).
+      const q = testId
+        ? query(collection(db, 'questions'), where('testId', '==', testId))
+        : query(collection(db, 'questions'), where('certificationId', '==', id));
       const querySnapshot = await getDocs(q);
-      return querySnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Question));
+      const docs = querySnapshot.docs.map(d => ({ id: d.id, ...d.data() } as Question));
+      // Shuffle so each practice run sees a different order.
+      return sampleN(docs, docs.length);
     }
+  });
+
+  const { data: test } = useQuery({
+    queryKey: ['test', testId],
+    enabled: !!testId,
+    queryFn: async () => {
+      const snap = await getDoc(doc(db, 'tests', testId!));
+      return snap.exists() ? ({ id: snap.id, ...snap.data() } as Test) : null;
+    },
   });
 
   if (isLoading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 4, height: '100vh', alignItems: 'center' }}><CircularProgress /></Box>;
@@ -125,6 +143,28 @@ export const PracticeSession = () => {
     const finalScore = calculateScore(questions, answers);
     setScore(finalScore);
     setShowResults(true);
+
+    // Record the practice attempt (signed-in, non-demo only). Fire-and-forget —
+    // results show immediately, mirroring the exam save pattern.
+    if (user && id && id !== 'demo') {
+      addDoc(collection(db, 'attempts'), {
+        userId: user.uid,
+        certificationId: id,
+        testId: testId ?? null,
+        testTitle: test?.title ?? null,
+        mode: 'practice',
+        startTime: startTimeRef.current,
+        endTime: new Date().toISOString(),
+        score: finalScore,
+        status: 'completed',
+        answers,
+      })
+        .then(() => {
+          queryClient.invalidateQueries({ queryKey: ['attempts'] });
+          queryClient.invalidateQueries({ queryKey: ['analytics-attempts'] });
+        })
+        .catch((err) => console.error('Failed to save practice attempt', err));
+    }
   };
 
   const isCorrect = () => {
@@ -142,7 +182,7 @@ export const PracticeSession = () => {
           score={score}
           mode="practice"
           certificationId={id || ''}
-          onReturnToStart={() => { setShowResults(false); setAnswers({}); setRevealed({}); setCurrentIndex(0); }}
+          onReturnToStart={() => { setShowResults(false); setAnswers({}); setRevealed({}); setCurrentIndex(0); startTimeRef.current = new Date().toISOString(); }}
           onGoToCatalog={() => navigate(`/catalog/${id}`)}
         />
       </Box>
@@ -157,7 +197,9 @@ export const PracticeSession = () => {
           <Button startIcon={<ArrowBack />} onClick={() => navigate(`/catalog/${id}`)}>
             Exit Practice
           </Button>
-          <Typography variant="h6" fontWeight="bold">Practice Mode</Typography>
+          <Typography variant="h6" fontWeight="bold">
+            Practice Mode{test?.title ? ` — ${test.title}` : ''}
+          </Typography>
         </Stack>
         <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
           <Typography variant="body2" color="text.secondary">
