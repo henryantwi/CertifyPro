@@ -3,7 +3,7 @@
   "provider": "Databricks",
   "title": "Databricks Certified Data Engineer Associate",
   "description": "Validate your understanding of the Databricks Lakehouse Platform, including ELT with Apache Spark, incremental data processing, production pipelines, and data governance with Unity Catalog.",
-  "imageUrl": "https://example.com/databricks-dea-badge.png",
+  "imageUrl": "/certs/databricks-data-engineer-associate.svg",
   "sections": [
     {
       "id": "sec-1",

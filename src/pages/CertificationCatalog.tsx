@@ -315,6 +315,10 @@ export const CertificationCatalog = () => {
                     height="140"
                     image={cert.imageUrl}
                     alt={cert.title}
+                    onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
+                      // Broken URL → generic local placeholder
+                      e.currentTarget.src = '/certs/placeholder.svg';
+                    }}
                   />
                 ) : (
                   <Box

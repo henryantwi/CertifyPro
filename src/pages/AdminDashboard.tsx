@@ -65,7 +65,7 @@ const questionSchema = z.object({
   options: z.any().optional(),
   correctAnswer: z.any(),
   explanation: z.string().min(1, "Explanation is required"),
-  imageUrl: z.string().url().optional(),
+  imageUrl: z.string().refine((v) => /^(https?:\/\/|\/)/.test(v), "Must be an http(s) URL or a /-rooted path").optional(),
   // Type-specific structures (preserved through parse; validated in validateQuestion).
   pairs: z.any().optional(),
   regions: z.any().optional(),
@@ -91,7 +91,7 @@ const certificationSchema = z.object({
   provider: z.string().min(1, "Provider is required (e.g. AWS, Microsoft)"),
   title: z.string().min(1, "Certification title is required"),
   description: z.string().min(1, "Description is required"),
-  imageUrl: z.string().url().optional(),
+  imageUrl: z.string().refine((v) => /^(https?:\/\/|\/)/.test(v), "Must be an http(s) URL or a /-rooted path").optional(),
   sections: z.array(sectionSchema),
   tests: z.array(testSchema).min(1, "At least one test is required"),
 });

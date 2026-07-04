@@ -3,7 +3,7 @@
   "provider": "AWS",
   "title": "AWS Certified Data Engineer - Associate (DEA-C01)",
   "description": "Validate your expertise in core data engineering tasks on AWS, including data ingestion, transformation, storage, pipeline orchestration, and data security and governance.",
-  "imageUrl": "https://example.com/aws-dea-badge.png",
+  "imageUrl": "/certs/aws-dea-c01.svg",
   "sections": [
     {
       "id": "sec-1",

@@ -3,7 +3,7 @@
   "provider": "Microsoft",
   "title": "Microsoft Certified: Fabric Data Engineer Associate (DP-700)",
   "description": "Validate your skills in implementing and managing data engineering solutions using Microsoft Fabric, including data ingestion, transformation, and monitoring of analytics solutions.",
-  "imageUrl": "https://example.com/azure-dp700-badge.png",
+  "imageUrl": "/certs/azure-dp-700.svg",
   "sections": [
     {
       "id": "sec-1",

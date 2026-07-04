@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" role="img" aria-label="AWS Certified Data Engineer Associate">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#232f3e"/>
+      <stop offset="1" stop-color="#161e2d"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="320" fill="url(#bg)"/>
+  <circle cx="700" cy="40" r="160" fill="#ff9900" opacity="0.08"/>
+  <circle cx="80" cy="300" r="120" fill="#ff9900" opacity="0.06"/>
+  <text x="60" y="120" font-family="Segoe UI, Arial, sans-serif" font-size="64" font-weight="800" fill="#ff9900">aws</text>
+  <path d="M60 138 q60 26 150 12" stroke="#ff9900" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <text x="60" y="200" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="600" fill="#ffffff">Certified Data Engineer</text>
+  <text x="60" y="238" font-family="Segoe UI, Arial, sans-serif" font-size="24" fill="#8b98ab">Associate</text>
+  <rect x="600" y="240" rx="16" width="140" height="44" fill="#ff9900"/>
+  <text x="670" y="269" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700" fill="#232f3e">DEA-C01</text>
+</svg>

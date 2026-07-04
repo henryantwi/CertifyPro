@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" role="img" aria-label="Databricks Certified Data Engineer Associate">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b3139"/>
+      <stop offset="1" stop-color="#121f26"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="320" fill="url(#bg)"/>
+  <circle cx="710" cy="50" r="150" fill="#ff3621" opacity="0.08"/>
+  <!-- stacked bricks motif -->
+  <g transform="translate(60,56)" fill="#ff3621">
+    <path d="M40 0 L80 20 L40 40 L0 20 Z" opacity="0.95"/>
+    <path d="M40 26 L80 46 L40 66 L0 46 Z" opacity="0.75"/>
+    <path d="M40 52 L80 72 L40 92 L0 72 Z" opacity="0.55"/>
+  </g>
+  <text x="170" y="116" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="700" fill="#ffffff">Databricks</text>
+  <text x="60" y="204" font-family="Segoe UI, Arial, sans-serif" font-size="32" font-weight="700" fill="#ff3621">Certified Data Engineer</text>
+  <text x="60" y="242" font-family="Segoe UI, Arial, sans-serif" font-size="24" fill="#9fb2ba">Associate</text>
+  <rect x="590" y="240" rx="16" width="150" height="44" fill="#ff3621"/>
+  <text x="665" y="269" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="700" fill="#ffffff">ASSOCIATE</text>
+</svg>
