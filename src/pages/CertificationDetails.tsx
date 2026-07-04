@@ -128,9 +128,31 @@ export const CertificationDetails = () => {
   return (
     <Box>
       <Paper sx={{ p: 4, mb: 4, bgcolor: 'primary.main', color: 'primary.contrastText' }}>
-        <Typography variant="overline" fontWeight="bold">{cert.provider}</Typography>
-        <Typography variant="h3" fontWeight="bold" gutterBottom>{cert.title}</Typography>
-        <Typography variant="h6" sx={{ opacity: 0.9, mb: 4 }}>{cert.description}</Typography>
+        <Box sx={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography variant="overline" fontWeight="bold">{cert.provider}</Typography>
+            <Typography variant="h3" fontWeight="bold" gutterBottom>{cert.title}</Typography>
+            <Typography variant="h6" sx={{ opacity: 0.9 }}>{cert.description}</Typography>
+          </Box>
+          {cert.imageUrl && (
+            <Box
+              component="img"
+              src={cert.imageUrl}
+              alt={cert.title}
+              onError={(e: React.SyntheticEvent<HTMLImageElement>) => {
+                e.currentTarget.style.display = 'none';
+              }}
+              sx={{
+                width: 300,
+                borderRadius: 2,
+                flexShrink: 0,
+                boxShadow: '0 8px 24px rgba(0,0,0,0.25)',
+                display: { xs: 'none', md: 'block' },
+              }}
+            />
+          )}
+        </Box>
+        <Box sx={{ mt: 4 }} />
         
         {/* Direct buttons only for legacy certs without named tests */}
         {!testsLoading && (tests?.length ?? 0) === 0 && (
