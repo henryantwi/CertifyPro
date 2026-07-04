@@ -37,7 +37,7 @@ import {
   Quiz as QuizIcon,
   HourglassEmpty,
 } from '@mui/icons-material';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, query, where, getDocs, addDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { Question } from '../types';
@@ -138,6 +138,7 @@ export const ExamSession = () => {
   }, [examQuestions]);
 
   // ----- Data -----
+  const queryClient = useQueryClient();
   const { data: questions, isLoading } = useQuery({
     queryKey: ['questions', id],
     queryFn: async () => {
@@ -235,6 +236,10 @@ export const ExamSession = () => {
             window.setTimeout(() => reject(new Error('Firestore save timed out after 15s')), 15000),
           );
           await Promise.race([savePromise, timeoutPromise]);
+          // Refresh attempt-backed views (dashboard, analytics, profile) so the
+          // new attempt shows immediately instead of after staleTime expires.
+          queryClient.invalidateQueries({ queryKey: ['attempts'] });
+          queryClient.invalidateQueries({ queryKey: ['analytics-attempts'] });
         } catch (err: any) {
           console.error('Failed to save attempt', err);
           setSnackbar({
@@ -245,7 +250,7 @@ export const ExamSession = () => {
         }
       }
     },
-    [answers, commitCurrentQuestionTime, durationMinutes, id, startEpochMs, user]
+    [answers, commitCurrentQuestionTime, durationMinutes, id, startEpochMs, user, queryClient]
   );
 
   const handleTimeUp = useCallback(() => {
