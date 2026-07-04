@@ -1,7 +1,7 @@
 import { Box, Button, Typography, Paper, Alert } from '@mui/material';
-import { Google, GitHub } from '@mui/icons-material';
+import { Google, GitHub, Microsoft } from '@mui/icons-material';
 import { signInWithPopup } from 'firebase/auth';
-import { auth, googleProvider, githubProvider } from '../firebase/config';
+import { auth, googleProvider, githubProvider, microsoftProvider } from '../firebase/config';
 import { useNavigate } from 'react-router';
 import { useAuth } from '../firebase/auth';
 import { useEffect, useState } from 'react';
@@ -64,6 +64,16 @@ export const Login = () => {
           sx={{ mb: 2, py: 1.5 }}
         >
           Continue with GitHub
+        </Button>
+        <Button
+          variant="outlined"
+          fullWidth
+          size="large"
+          startIcon={<Microsoft />}
+          onClick={() => handleSignIn(microsoftProvider)}
+          sx={{ mb: 2, py: 1.5 }}
+        >
+          Continue with Microsoft
         </Button>
         <Button 
           variant="text" 
