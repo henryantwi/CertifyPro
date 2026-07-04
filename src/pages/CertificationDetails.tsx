@@ -2,13 +2,15 @@ import { Box, Typography, Button, Paper, Stack, Divider, List, ListItem, ListIte
 import { useQuery } from '@tanstack/react-query';
 import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '../firebase/config';
-import { Certification, Section, Test } from '../types';
+import { Certification, Section, Test, Attempt } from '../types';
 import { useParams, useNavigate } from 'react-router';
-import { PlayArrow, Assessment, CheckCircle, Quiz } from '@mui/icons-material';
+import { PlayArrow, Assessment, CheckCircle, Quiz, EmojiEvents } from '@mui/icons-material';
+import { useAuth } from '../firebase/auth';
 
 export const CertificationDetails = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const { data: cert, isLoading: certLoading, error: certError } = useQuery({
     queryKey: ['certification', id],
@@ -49,6 +51,26 @@ export const CertificationDetails = () => {
       return docs;
     },
   });
+
+  // The user's attempts — same key/shape as Dashboard so the cache is shared.
+  const { data: myAttempts } = useQuery({
+    queryKey: ['attempts', user?.uid],
+    enabled: !!user,
+    queryFn: async () => {
+      const q = query(collection(db, 'attempts'), where('userId', '==', user!.uid));
+      const snap = await getDocs(q);
+      return snap.docs.map(d => ({ id: d.id, ...d.data() } as Attempt));
+    },
+  });
+
+  /** Best score + attempt count for one test. */
+  const statsFor = (testDocId: string) => {
+    const done = (myAttempts ?? []).filter(
+      a => a.testId === testDocId && a.status === 'completed' && a.score !== undefined,
+    );
+    if (done.length === 0) return null;
+    return { best: Math.max(...done.map(a => a.score!)), count: done.length };
+  };
 
   const { data: tests, isLoading: testsLoading } = useQuery({
     queryKey: ['tests', id],
@@ -149,7 +171,9 @@ export const CertificationDetails = () => {
           >
             {testsLoading
               ? [0, 1].map(i => <Skeleton key={i} variant="rounded" height={140} />)
-              : tests!.map(test => (
+              : tests!.map(test => {
+                  const stats = statsFor(test.id);
+                  return (
                   <Card key={test.id} variant="outlined">
                     <CardContent>
                       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1.5 }}>
@@ -159,6 +183,25 @@ export const CertificationDetails = () => {
                         </Typography>
                         <Chip label={`#${test.order}`} size="small" variant="outlined" />
                       </Stack>
+                      <Box sx={{ mb: 1.5, minHeight: 24 }}>
+                        {stats ? (
+                          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                            <Chip
+                              icon={<EmojiEvents />}
+                              label={`Best ${stats.best}%`}
+                              size="small"
+                              color={stats.best >= 70 ? 'success' : 'warning'}
+                            />
+                            <Typography variant="caption" color="text.secondary">
+                              {stats.count} attempt{stats.count === 1 ? '' : 's'}
+                            </Typography>
+                          </Stack>
+                        ) : (
+                          <Typography variant="caption" color="text.secondary">
+                            Not attempted yet
+                          </Typography>
+                        )}
+                      </Box>
                       <Stack direction="row" spacing={1.5}>
                         <Button
                           variant="contained"
@@ -179,7 +222,8 @@ export const CertificationDetails = () => {
                       </Stack>
                     </CardContent>
                   </Card>
-                ))}
+                  );
+                })}
           </Box>
         </>
       )}

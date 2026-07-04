@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Box, Typography, Button, Paper, CircularProgress, Stack, Drawer, List, ListItem, ListItemButton, Divider, IconButton, Alert, AlertTitle, LinearProgress } from '@mui/material';
+import { Box, Typography, Button, Paper, CircularProgress, Stack, Drawer, List, ListItem, ListItemButton, Divider, IconButton, Alert, AlertTitle, LinearProgress, Chip } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, query, where, getDocs, getDoc, doc, addDoc } from 'firebase/firestore';
 import { db } from '../firebase/config';
@@ -32,6 +32,8 @@ export const PracticeSession = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [score, setScore] = useState(0);
+  /** When set, the session runs only these question ids (retaking mistakes). */
+  const [retakeIds, setRetakeIds] = useState<string[] | null>(null);
 
   const { data: questions, isLoading } = useQuery({
     queryKey: ['questions', testId ?? id],
@@ -114,7 +116,12 @@ export const PracticeSession = () => {
   if (isLoading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 4, height: '100vh', alignItems: 'center' }}><CircularProgress /></Box>;
   if (!questions || questions.length === 0) return <Typography color="error" sx={{ p: 4 }}>No questions found for this certification.</Typography>;
 
-  const question = questions[currentIndex];
+  // Active question set — the full test, or just the missed ones on a retake.
+  const sessionQuestions = retakeIds
+    ? questions.filter(q => retakeIds.includes(q.id))
+    : questions;
+
+  const question = sessionQuestions[currentIndex];
   const isRevealed = revealed[question.id];
   const currentAnswer = answers[question.id];
 
@@ -128,7 +135,7 @@ export const PracticeSession = () => {
   };
 
   const handleNext = () => {
-    if (currentIndex < questions.length - 1) setCurrentIndex(currentIndex + 1);
+    if (currentIndex < sessionQuestions.length - 1) setCurrentIndex(currentIndex + 1);
   };
 
   const handlePrev = () => {
@@ -140,7 +147,7 @@ export const PracticeSession = () => {
   };
 
   const handleFinish = () => {
-    const finalScore = calculateScore(questions, answers);
+    const finalScore = calculateScore(sessionQuestions, answers);
     setScore(finalScore);
     setShowResults(true);
 
@@ -172,17 +179,30 @@ export const PracticeSession = () => {
     return isAnswerCorrect(question, currentAnswer);
   };
 
+  const resetSession = (nextRetakeIds: string[] | null) => {
+    setRetakeIds(nextRetakeIds);
+    setShowResults(false);
+    setAnswers({});
+    setRevealed({});
+    setCurrentIndex(0);
+    startTimeRef.current = new Date().toISOString();
+  };
+
   if (showResults) {
+    const missedIds = sessionQuestions
+      .filter(q => !isAnswerCorrect(q, answers[q.id]))
+      .map(q => q.id);
     return (
       <Box sx={{ p: 4, maxWidth: 900, mx: 'auto', mt: 4, pb: 8 }}>
         {score >= 80 && successConfetti && <Confetti recycle={false} numberOfPieces={500} />}
         <ResultsReview
-          questions={questions}
+          questions={sessionQuestions}
           answers={answers}
           score={score}
           mode="practice"
           certificationId={id || ''}
-          onReturnToStart={() => { setShowResults(false); setAnswers({}); setRevealed({}); setCurrentIndex(0); startTimeRef.current = new Date().toISOString(); }}
+          onReturnToStart={() => resetSession(null)}
+          onRetryIncorrect={missedIds.length > 0 ? () => resetSession(missedIds) : undefined}
           onGoToCatalog={() => navigate(`/catalog/${id}`)}
         />
       </Box>
@@ -200,17 +220,20 @@ export const PracticeSession = () => {
           <Typography variant="h6" fontWeight="bold">
             Practice Mode{test?.title ? ` — ${test.title}` : ''}
           </Typography>
+          {retakeIds && (
+            <Chip label="Reviewing mistakes" color="warning" size="small" variant="outlined" />
+          )}
         </Stack>
         <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
           <Typography variant="body2" color="text.secondary">
-            Question {currentIndex + 1} of {questions.length}
+            Question {currentIndex + 1} of {sessionQuestions.length}
           </Typography>
           <Button variant="outlined" onClick={() => setDrawerOpen(true)}>
             Question Navigator
           </Button>
         </Stack>
       </Paper>
-      <LinearProgress variant="determinate" value={((currentIndex + 1) / questions.length) * 100} sx={{ height: 4 }} />
+      <LinearProgress variant="determinate" value={((currentIndex + 1) / sessionQuestions.length) * 100} sx={{ height: 4 }} />
 
       {/* Main Content Area */}
       <Box sx={{ display: 'flex', flexGrow: 1, overflow: 'hidden' }}>
@@ -267,7 +290,7 @@ export const PracticeSession = () => {
           </Stack>
           <Divider sx={{ mb: 2 }} />
           <List sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 1 }}>
-            {questions.map((q, idx) => {
+            {sessionQuestions.map((q, idx) => {
               const hasAnswer = answers[q.id] !== undefined;
               const isFlagged = flagged[q.id];
               return (
@@ -331,7 +354,7 @@ export const PracticeSession = () => {
           )}
         </Stack>
 
-        {currentIndex < questions.length - 1 ? (
+        {currentIndex < sessionQuestions.length - 1 ? (
           <Button 
             variant="contained" 
             endIcon={<ChevronRight />}

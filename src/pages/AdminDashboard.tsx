@@ -30,6 +30,7 @@ import {
   Delete,
 } from '@mui/icons-material';
 import { useState, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { db } from '../firebase/config';
 
@@ -441,6 +442,7 @@ export const AdminDashboard = () => {
   const [publishError, setPublishError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
 
   const validations = useMemo<Record<string, QuestionValidation>>(() => {
     const map: Record<string, QuestionValidation> = {};
@@ -646,6 +648,16 @@ export const AdminDashboard = () => {
         window.setTimeout(() => reject(new Error('Publish timed out after 20s. Check Firestore connection and security rules.')), 20000),
       );
       await Promise.race([commitPromise, timeoutPromise]);
+      // Freshly published content must appear without a manual reload —
+      // invalidate every query that reads cert/section/test/question data.
+      queryClient.invalidateQueries({ queryKey: ['certifications'] });
+      queryClient.invalidateQueries({ queryKey: ['certifications-map'] });
+      queryClient.invalidateQueries({ queryKey: ['certifications-metadata'] });
+      queryClient.invalidateQueries({ queryKey: ['certification', certData.id] });
+      queryClient.invalidateQueries({ queryKey: ['sections', certData.id] });
+      queryClient.invalidateQueries({ queryKey: ['tests', certData.id] });
+      queryClient.invalidateQueries({ queryKey: ['test'] });
+      queryClient.invalidateQueries({ queryKey: ['questions'] });
       setSuccessMessage(
         `Successfully published "${certData.title}" with ${certData.tests.length} test${
           certData.tests.length === 1 ? '' : 's'

@@ -17,6 +17,8 @@ interface Props {
   certificationId: string;
   onReturnToStart: () => void;
   onGoToCatalog: () => void;
+  /** When provided and there are missed questions, shows a "Practice mistakes" button. */
+  onRetryIncorrect?: () => void;
 }
 
 
@@ -28,6 +30,7 @@ export const ResultsReview = ({
   certificationId,
   onReturnToStart,
   onGoToCatalog,
+  onRetryIncorrect,
 }: Props) => {
   const { isBookmarked, toggleBookmark } = useBookmarks(certificationId);
   const [reviewFilter, setReviewFilter] = useState<'all' | 'incorrect'>('all');
@@ -139,7 +142,12 @@ export const ResultsReview = ({
           ))}
         </Box>
 
-        <Stack direction="row" spacing={2} sx={{ justifyContent: 'center' }}>
+        <Stack direction="row" spacing={2} sx={{ justifyContent: 'center', flexWrap: 'wrap', rowGap: 1.5 }}>
+          {onRetryIncorrect && questions.length - correct > 0 && (
+            <Button variant="contained" color="warning" onClick={onRetryIncorrect}>
+              Practice mistakes ({questions.length - correct})
+            </Button>
+          )}
           <Button variant="outlined" onClick={onReturnToStart}>
             {mode === 'exam' ? 'New Exam' : 'New Practice'}
           </Button>
