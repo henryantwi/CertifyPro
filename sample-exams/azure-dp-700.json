@@ -1,0 +1,95 @@
+{
+  "id": "azure-dp-700",
+  "provider": "Microsoft",
+  "title": "Microsoft Certified: Fabric Data Engineer Associate (DP-700)",
+  "description": "Validate your skills in implementing and managing data engineering solutions using Microsoft Fabric, including data ingestion, transformation, and monitoring of analytics solutions.",
+  "imageUrl": "https://example.com/azure-dp700-badge.png",
+  "sections": [
+    {
+      "id": "sec-1",
+      "title": "Implement and Manage an Analytics Solution",
+      "order": 1,
+      "questions": [
+        {
+          "id": "q-1",
+          "type": "single-choice",
+          "content": "You need to create a Microsoft Fabric item that can store both structured and unstructured data and supports both Spark and SQL engines. Which item should you use?",
+          "options": [
+            "Lakehouse",
+            "Warehouse",
+            "Dataflow Gen2",
+            "KQL Database"
+          ],
+          "correctAnswer": "Lakehouse",
+          "explanation": "A Fabric Lakehouse stores structured and unstructured data in OneLake and can be queried using both Spark and the built-in SQL analytics endpoint, making it suitable for mixed-format data scenarios."
+        },
+        {
+          "id": "q-2",
+          "type": "single-choice",
+          "content": "Your organization wants to ensure that only specific users can view rows in a Fabric Warehouse table based on their department. What feature should you implement?",
+          "options": [
+            "Row-level security (RLS)",
+            "Object-level security (OLS)",
+            "Workspace roles",
+            "Sensitivity labels"
+          ],
+          "correctAnswer": "Row-level security (RLS)",
+          "explanation": "Row-level security allows you to define predicates that filter the rows a user can access in a table based on their identity or group membership."
+        }
+      ]
+    },
+    {
+      "id": "sec-2",
+      "title": "Ingest and Transform Data",
+      "order": 2,
+      "questions": [
+        {
+          "id": "q-3",
+          "type": "single-choice",
+          "content": "You need to ingest data on a recurring schedule from an on-premises SQL Server into a Fabric Lakehouse with low-code transformations. Which tool should you use?",
+          "options": [
+            "Dataflow Gen2",
+            "Notebook",
+            "KQL Queryset",
+            "Power BI Report"
+          ],
+          "correctAnswer": "Dataflow Gen2",
+          "explanation": "Dataflow Gen2 provides a low-code, Power Query-based experience for ingesting and transforming data from various sources, including on-premises systems via a gateway, on a recurring schedule."
+        },
+        {
+          "id": "q-4",
+          "type": "single-choice",
+          "content": "Which Spark library is most commonly used within a Fabric notebook to implement incremental loading with merge (upsert) semantics?",
+          "options": [
+            "Delta Lake",
+            "Parquet-tools",
+            "Pandas",
+            "PySpark MLlib"
+          ],
+          "correctAnswer": "Delta Lake",
+          "explanation": "Delta Lake provides ACID transactions and MERGE operations on top of Parquet files, enabling efficient incremental upserts within Fabric Lakehouses."
+        }
+      ]
+    },
+    {
+      "id": "sec-3",
+      "title": "Monitor and Optimize an Analytics Solution",
+      "order": 3,
+      "questions": [
+        {
+          "id": "q-5",
+          "type": "single-choice",
+          "content": "You need to track the execution history and failures of pipeline runs in Microsoft Fabric. Where should you look first?",
+          "options": [
+            "Monitoring hub",
+            "OneLake file explorer",
+            "Power BI Desktop",
+            "Azure Monitor Workbooks"
+          ],
+          "correctAnswer": "Monitoring hub",
+          "explanation": "The Fabric Monitoring hub provides a centralized view of activity across pipelines, notebooks, dataflows, and other items, including run status and error details."
+        }
+      ]
+    }
+  ]
+}

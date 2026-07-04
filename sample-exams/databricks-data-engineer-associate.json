@@ -1,0 +1,135 @@
+{
+  "id": "databricks-data-engineer-associate",
+  "provider": "Databricks",
+  "title": "Databricks Certified Data Engineer Associate",
+  "description": "Validate your understanding of the Databricks Lakehouse Platform, including ELT with Apache Spark, incremental data processing, production pipelines, and data governance with Unity Catalog.",
+  "imageUrl": "https://example.com/databricks-dea-badge.png",
+  "sections": [
+    {
+      "id": "sec-1",
+      "title": "Databricks Lakehouse Platform",
+      "order": 1,
+      "questions": [
+        {
+          "id": "q-1",
+          "type": "single-choice",
+          "content": "Which Databricks Lakehouse Platform component allows you to query and manage data using standard SQL while benefiting from Delta Lake's transactional guarantees?",
+          "options": [
+            "Databricks SQL",
+            "MLflow",
+            "Databricks Workflows",
+            "Repos"
+          ],
+          "correctAnswer": "Databricks SQL",
+          "explanation": "Databricks SQL provides a SQL-native interface and serverless or classic SQL warehouses for querying Delta Lake tables with full ACID transaction support."
+        },
+        {
+          "id": "q-2",
+          "type": "single-choice",
+          "content": "What is the primary benefit of storing data in Delta Lake format compared to plain Parquet?",
+          "options": [
+            "ACID transactions and time travel on top of Parquet files",
+            "Faster network transfer speeds",
+            "Native support for NoSQL queries",
+            "Automatic encryption of all columns"
+          ],
+          "correctAnswer": "ACID transactions and time travel on top of Parquet files",
+          "explanation": "Delta Lake adds a transaction log on top of Parquet files, enabling ACID transactions, schema enforcement, and the ability to query previous versions of a table (time travel)."
+        }
+      ]
+    },
+    {
+      "id": "sec-2",
+      "title": "ELT with Spark SQL and Python",
+      "order": 2,
+      "questions": [
+        {
+          "id": "q-3",
+          "type": "single-choice",
+          "content": "You need to read a directory of JSON files into a DataFrame and automatically infer the schema using PySpark. Which method should you use?",
+          "options": [
+            "spark.read.json()",
+            "spark.read.csv()",
+            "spark.sql.createDataFrame()",
+            "dbutils.fs.ls()"
+          ],
+          "correctAnswer": "spark.read.json()",
+          "explanation": "The spark.read.json() method reads JSON files into a DataFrame and, by default, automatically infers the schema from the data."
+        },
+        {
+          "id": "q-4",
+          "type": "single-choice",
+          "content": "Which SQL keyword in Databricks allows you to insert new rows and update existing rows in a Delta table in a single atomic operation?",
+          "options": [
+            "MERGE INTO",
+            "INSERT OVERWRITE",
+            "UPDATE",
+            "CREATE OR REPLACE"
+          ],
+          "correctAnswer": "MERGE INTO",
+          "explanation": "MERGE INTO performs an upsert by matching source and target rows on a condition, updating matched rows and inserting unmatched rows in a single atomic transaction."
+        }
+      ]
+    },
+    {
+      "id": "sec-3",
+      "title": "Incremental Data Processing",
+      "order": 3,
+      "questions": [
+        {
+          "id": "q-5",
+          "type": "single-choice",
+          "content": "Which Databricks feature allows you to incrementally and idempotently process only new files that have landed in cloud storage since the last run?",
+          "options": [
+            "Auto Loader",
+            "Delta Sharing",
+            "Unity Catalog Lineage",
+            "Photon"
+          ],
+          "correctAnswer": "Auto Loader",
+          "explanation": "Auto Loader incrementally and efficiently processes new data files as they arrive in cloud storage, using checkpointing to track which files have already been processed."
+        }
+      ]
+    },
+    {
+      "id": "sec-4",
+      "title": "Production Pipelines",
+      "order": 4,
+      "questions": [
+        {
+          "id": "q-6",
+          "type": "single-choice",
+          "content": "You want to declaratively define a multi-hop (bronze, silver, gold) ETL pipeline with built-in data quality checks. Which Databricks feature should you use?",
+          "options": [
+            "Delta Live Tables",
+            "Databricks Repos",
+            "Cluster Policies",
+            "Feature Store"
+          ],
+          "correctAnswer": "Delta Live Tables",
+          "explanation": "Delta Live Tables (DLT) lets you declaratively define ETL pipelines using SQL or Python, including expectations for data quality, while managing infrastructure and orchestration automatically."
+        }
+      ]
+    },
+    {
+      "id": "sec-5",
+      "title": "Data Governance",
+      "order": 5,
+      "questions": [
+        {
+          "id": "q-7",
+          "type": "single-choice",
+          "content": "Which Databricks feature provides centralized access control, auditing, and lineage tracking across all workspaces in an account?",
+          "options": [
+            "Unity Catalog",
+            "Workspace ACLs",
+            "DBFS mounts",
+            "Cluster Pools"
+          ],
+          "correctAnswer": "Unity Catalog",
+          "explanation": "Unity Catalog provides a centralized governance layer for data and AI assets, offering fine-grained access control, auditing, and automatic lineage tracking across workspaces."
+        }
+      ]
+    }
+  ]
+}

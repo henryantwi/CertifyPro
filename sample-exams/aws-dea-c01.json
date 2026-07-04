@@ -1,0 +1,115 @@
+{
+  "id": "aws-dea-c01",
+  "provider": "AWS",
+  "title": "AWS Certified Data Engineer - Associate (DEA-C01)",
+  "description": "Validate your expertise in core data engineering tasks on AWS, including data ingestion, transformation, storage, pipeline orchestration, and data security and governance.",
+  "imageUrl": "https://example.com/aws-dea-badge.png",
+  "sections": [
+    {
+      "id": "sec-1",
+      "title": "Data Ingestion and Transformation",
+      "order": 1,
+      "questions": [
+        {
+          "id": "q-1",
+          "type": "single-choice",
+          "content": "A company needs to ingest clickstream data in near real time and apply lightweight transformations before loading it into Amazon S3. Which service is the BEST fit?",
+          "options": [
+            "Amazon Kinesis Data Firehose",
+            "AWS Database Migration Service",
+            "AWS Snowball",
+            "Amazon Athena"
+          ],
+          "correctAnswer": "Amazon Kinesis Data Firehose",
+          "explanation": "Kinesis Data Firehose can capture streaming data, apply transformations using a Lambda function, and deliver the output directly to Amazon S3 with minimal operational overhead."
+        },
+        {
+          "id": "q-2",
+          "type": "single-choice",
+          "content": "You need to run a complex, serverless Apache Spark ETL job that automatically discovers schema and writes results to an S3-based data lake. Which AWS service should you use?",
+          "options": [
+            "AWS Glue",
+            "Amazon EMR with EC2 instances",
+            "AWS Batch",
+            "Amazon Redshift Spectrum"
+          ],
+          "correctAnswer": "AWS Glue",
+          "explanation": "AWS Glue is a serverless ETL service that includes a Data Catalog for schema discovery and managed Spark jobs, removing the need to provision and manage clusters."
+        }
+      ]
+    },
+    {
+      "id": "sec-2",
+      "title": "Data Store Management",
+      "order": 2,
+      "questions": [
+        {
+          "id": "q-3",
+          "type": "single-choice",
+          "content": "A data engineering team needs a fully managed data warehouse to run complex analytical SQL queries across petabytes of structured data. Which service should they choose?",
+          "options": [
+            "Amazon Redshift",
+            "Amazon DynamoDB",
+            "Amazon ElastiCache",
+            "Amazon Neptune"
+          ],
+          "correctAnswer": "Amazon Redshift",
+          "explanation": "Amazon Redshift is a fully managed, petabyte-scale data warehouse optimized for complex analytical SQL queries using columnar storage and massively parallel processing."
+        },
+        {
+          "id": "q-4",
+          "type": "single-choice",
+          "content": "Which S3 storage class is MOST cost-effective for data that is accessed once a quarter but must be retrievable within milliseconds?",
+          "options": [
+            "S3 Standard-Infrequent Access (S3 Standard-IA)",
+            "S3 Glacier Deep Archive",
+            "S3 Glacier Flexible Retrieval",
+            "S3 Intelligent-Tiering Archive Access tier"
+          ],
+          "correctAnswer": "S3 Standard-Infrequent Access (S3 Standard-IA)",
+          "explanation": "S3 Standard-IA offers lower storage costs than S3 Standard for infrequently accessed data while still providing millisecond access, unlike the Glacier tiers which have retrieval delays."
+        }
+      ]
+    },
+    {
+      "id": "sec-3",
+      "title": "Data Operations and Support",
+      "order": 3,
+      "questions": [
+        {
+          "id": "q-5",
+          "type": "single-choice",
+          "content": "You need to orchestrate a series of dependent ETL jobs across Glue, Lambda, and EMR with conditional branching and retries. Which service should you use?",
+          "options": [
+            "AWS Step Functions",
+            "Amazon SQS",
+            "AWS CloudFormation",
+            "Amazon EventBridge Scheduler"
+          ],
+          "correctAnswer": "AWS Step Functions",
+          "explanation": "AWS Step Functions allows you to coordinate multiple AWS services into serverless workflows with built-in support for branching logic, error handling, and retries."
+        }
+      ]
+    },
+    {
+      "id": "sec-4",
+      "title": "Data Security and Governance",
+      "order": 4,
+      "questions": [
+        {
+          "id": "q-6",
+          "type": "single-choice",
+          "content": "A company wants to discover and classify sensitive data, such as PII, stored in Amazon S3 buckets automatically. Which service should they use?",
+          "options": [
+            "Amazon Macie",
+            "AWS Shield",
+            "Amazon GuardDuty",
+            "AWS Config"
+          ],
+          "correctAnswer": "Amazon Macie",
+          "explanation": "Amazon Macie uses machine learning and pattern matching to automatically discover, classify, and protect sensitive data such as personally identifiable information stored in S3."
+        }
+      ]
+    }
+  ]
+}

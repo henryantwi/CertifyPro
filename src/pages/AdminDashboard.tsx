@@ -32,7 +32,7 @@ import { z } from 'zod';
 import { db } from '../firebase/config';
 
 const Editor = lazy(() => import('@monaco-editor/react'));
-import { doc, writeBatch, collection } from 'firebase/firestore';
+import { doc, writeBatch } from 'firebase/firestore';
 import type { QuestionType, SubQuestion } from '../types';
 import { SectionEditor } from '../components/admin/SectionEditor';
 import {
@@ -540,9 +540,12 @@ export const AdminDashboard = () => {
 
       let totalQuestions = 0;
       certData.sections.forEach((section) => {
-        const sectionRef = doc(db, 'sections', section.id);
+        // Namespace section doc id by cert so ids reused across certs
+        // (sec-1, sec-2, …) don't collide and overwrite one another.
+        const sectionDocId = `${certData.id}__${section.id}`;
+        const sectionRef = doc(db, 'sections', sectionDocId);
         batch.set(sectionRef, {
-          id: section.id,
+          id: sectionDocId,
           certificationId: certData.id,
           title: section.title,
           order: section.order,
@@ -550,11 +553,13 @@ export const AdminDashboard = () => {
 
         section.questions.forEach((question) => {
           totalQuestions += 1;
-          const questionRef = doc(collection(db, 'questions'));
+          // Deterministic question doc id → republishing overwrites instead
+          // of duplicating.
+          const questionRef = doc(db, 'questions', `${certData.id}__${question.id}`);
           batch.set(questionRef, {
             id: question.id,
             certificationId: certData.id,
-            sectionId: section.id,
+            sectionId: sectionDocId,
             type: question.type,
             content: question.content,
             options: question.options || null,
