@@ -96,6 +96,194 @@
           ],
           "correctAnswer": "Monitoring hub",
           "explanation": "The Fabric Monitoring hub provides a centralized view of activity across pipelines, notebooks, dataflows, and other items, including run status and error details."
+        },
+        {
+          "id": "q-6",
+          "sectionId": "sec-1",
+          "type": "single-choice",
+          "content": "An analyst must be able to query a Lakehouse's tables through the SQL analytics endpoint but must NOT be able to read the underlying files with Spark. Which permission combination should you grant on the Lakehouse item?",
+          "options": [
+            "Read plus ReadData",
+            "Read plus ReadAll",
+            "Workspace Viewer role",
+            "Build permission on the default semantic model"
+          ],
+          "correctAnswer": "Read plus ReadData",
+          "explanation": "ReadData grants access to table data via the SQL analytics endpoint only. ReadAll grants access to all underlying OneLake files (Spark included), which is exactly what must be prevented. A workspace role would grant broader access to every item."
+        },
+        {
+          "id": "q-7",
+          "sectionId": "sec-1",
+          "type": "multiple-choice",
+          "content": "Which TWO statements about Fabric deployment pipelines are true?",
+          "options": [
+            "Each stage is bound to a separate workspace",
+            "Deployment rules can override data source connections per stage",
+            "Deploying an item always copies its data to the next stage",
+            "Deployment pipelines only support Power BI reports"
+          ],
+          "correctAnswer": [
+            "Each stage is bound to a separate workspace",
+            "Deployment rules can override data source connections per stage"
+          ],
+          "explanation": "A pipeline maps stages (e.g. Dev/Test/Prod) to distinct workspaces, and deployment rules let you swap connections/parameters per stage. Deployment moves item definitions (metadata), not the data itself, and it supports many Fabric item types beyond reports."
+        },
+        {
+          "id": "q-8",
+          "sectionId": "sec-1",
+          "type": "matching",
+          "content": "Match each security feature to what it controls.",
+          "correctAnswer": null,
+          "pairs": [
+            {
+              "left": "Row-level security (RLS)",
+              "right": "Which rows a user can query in a table"
+            },
+            {
+              "left": "Object-level security (OLS)",
+              "right": "Which tables/columns are visible in a semantic model"
+            },
+            {
+              "left": "Dynamic data masking (DDM)",
+              "right": "Obfuscates column values at query time"
+            },
+            {
+              "left": "Sensitivity labels",
+              "right": "Classification metadata that follows the item"
+            }
+          ],
+          "explanation": "RLS filters rows via predicates; OLS hides whole objects from unauthorized users; DDM masks values (e.g. XXX-XX-1234) without changing stored data; sensitivity labels classify and travel with exported content."
+        },
+        {
+          "id": "q-9",
+          "sectionId": "sec-1",
+          "type": "fill-blank",
+          "content": "Free Power BI license users can consume reports hosted in a Fabric-capacity workspace only when the capacity SKU is at least ________.",
+          "correctAnswer": [
+            "F64",
+            "f64"
+          ],
+          "explanation": "F64 and above include unlimited free-user consumption of Power BI content (equivalent to the old P1). Below F64, every report consumer needs a Power BI Pro license."
+        },
+        {
+          "id": "q-10",
+          "sectionId": "sec-1",
+          "type": "case-study",
+          "content": "**Scenario:** Contoso runs three Fabric workspaces (Dev, Test, Prod) on an F64 capacity. Sales data lives in an Amazon S3 bucket owned by a partner and must be analyzed in Fabric without duplicating storage. Releases must be promoted from Dev to Prod with connection strings that differ per environment.",
+          "correctAnswer": null,
+          "subQuestions": [
+            {
+              "id": "sub-1",
+              "type": "single-choice",
+              "content": "How should releases be promoted from Dev to Prod?",
+              "options": [
+                "A deployment pipeline with Dev, Test, and Prod stages and deployment rules",
+                "Manually exporting and re-importing item definitions",
+                "OneLake file explorer copy",
+                "A Dataflow Gen2 per environment"
+              ],
+              "correctAnswer": "A deployment pipeline with Dev, Test, and Prod stages and deployment rules"
+            },
+            {
+              "id": "sub-2",
+              "type": "single-choice",
+              "content": "How should the S3 data be exposed in the Lakehouse without copying it?",
+              "options": [
+                "Create a OneLake shortcut to the S3 bucket",
+                "Schedule a nightly copy pipeline",
+                "Mirror the bucket into a Warehouse",
+                "Upload the files with OneLake file explorer"
+              ],
+              "correctAnswer": "Create a OneLake shortcut to the S3 bucket"
+            },
+            {
+              "id": "sub-3",
+              "type": "true-false",
+              "content": "Deployment rules can substitute the data source connection when deploying from Test to Prod.",
+              "options": [
+                "true",
+                "false"
+              ],
+              "correctAnswer": "true"
+            }
+          ],
+          "explanation": "Deployment pipelines are the native promotion mechanism, with rules for per-stage connections. S3 shortcuts virtualize external data into OneLake with zero copy. Rules exist precisely to swap connections between stages."
+        },
+        {
+          "id": "q-11",
+          "sectionId": "sec-2",
+          "type": "code-snippet",
+          "content": "An Eventhouse table `Telemetry` stores IoT readings. What does this KQL query return?\n\n```kusto\nTelemetry\n| where deviceId == \"D-42\"\n| summarize avgTemp = avg(temperature) by bin(ingestion_time(), 5m)\n| order by ingestion_time() asc\n```",
+          "options": [
+            "The 5-minute windowed average temperature for device D-42, oldest window first",
+            "One overall average temperature for device D-42",
+            "The raw readings for device D-42 sampled every 5 minutes",
+            "A moving average over the last 5 minutes only"
+          ],
+          "correctAnswer": "The 5-minute windowed average temperature for device D-42, oldest window first",
+          "explanation": "bin(..., 5m) buckets rows into 5-minute windows; summarize avg() computes the mean per bucket; order by ... asc sorts windows chronologically. It's a tumbling-window aggregation, not a moving average."
+        },
+        {
+          "id": "q-12",
+          "sectionId": "sec-2",
+          "type": "drag-drop",
+          "content": "Arrange the steps of a watermark-based incremental load in a Fabric data pipeline in the correct order.",
+          "options": [
+            "Look up the last watermark value from a control table",
+            "Query the source for rows newer than the watermark",
+            "Copy the delta rows into the bronze table",
+            "Update the control table with the new maximum watermark",
+            "Trigger downstream silver-layer processing"
+          ],
+          "correctAnswer": [
+            "Look up the last watermark value from a control table",
+            "Query the source for rows newer than the watermark",
+            "Copy the delta rows into the bronze table",
+            "Update the control table with the new maximum watermark",
+            "Trigger downstream silver-layer processing"
+          ],
+          "explanation": "The classic pattern: read the stored high-water mark, extract only newer rows, land them, persist the new mark (so the next run is incremental), then kick off downstream transforms."
+        },
+        {
+          "id": "q-13",
+          "sectionId": "sec-2",
+          "type": "multiple-choice",
+          "content": "Which TWO sources are supported by Fabric Database Mirroring for near-real-time replication into OneLake?",
+          "options": [
+            "Azure SQL Database",
+            "Snowflake",
+            "An on-premises SQL Server 2012 instance",
+            "SharePoint lists"
+          ],
+          "correctAnswer": [
+            "Azure SQL Database",
+            "Snowflake"
+          ],
+          "explanation": "Mirroring supports cloud sources such as Azure SQL Database, Azure Cosmos DB, and Snowflake, replicating changes into OneLake as Delta tables. Legacy on-prem SQL Server versions and SharePoint lists are not mirroring sources."
+        },
+        {
+          "id": "q-14",
+          "sectionId": "sec-2",
+          "type": "fill-blank",
+          "content": "Fabric Spark applies a write-time optimization called ________ that sorts and compresses Parquet files so Direct Lake and other readers scan them faster.",
+          "correctAnswer": [
+            "V-Order",
+            "VOrder",
+            "v-order"
+          ],
+          "explanation": "V-Order is Microsoft's Parquet write optimization (sorting, dictionary encoding, compression tuning) applied by Fabric Spark by default; it significantly speeds up Direct Lake and warehouse reads."
+        },
+        {
+          "id": "q-15",
+          "sectionId": "sec-2",
+          "type": "true-false",
+          "content": "A Dataflow Gen2 can write its output directly to a Fabric Warehouse as a destination.",
+          "options": [
+            "true",
+            "false"
+          ],
+          "correctAnswer": "true",
+          "explanation": "Dataflow Gen2 supports output destinations including Lakehouse, Warehouse, KQL Database, and Azure SQL Database — you pick the destination per query."
         }
       ]
     },
@@ -184,6 +372,192 @@
             "Identifying throttling and overload events"
           ],
           "explanation": "The Capacity Metrics app visualizes CU consumption per item and highlights throttling/overload; it is a monitoring tool, not a deployment or configuration tool."
+        },
+        {
+          "id": "q-6",
+          "sectionId": "sec-1",
+          "type": "single-choice",
+          "content": "A Warehouse and a Lakehouse exist in the same Fabric workspace. An analyst wants one T-SQL query that joins a Warehouse table to a Lakehouse table. What should they do?",
+          "options": [
+            "Use three-part naming to cross-query the Lakehouse SQL analytics endpoint from the Warehouse",
+            "Export the Lakehouse table to CSV and import it into the Warehouse",
+            "Create a Dataflow Gen2 to merge the tables first",
+            "It is not possible to join across items"
+          ],
+          "correctAnswer": "Use three-part naming to cross-query the Lakehouse SQL analytics endpoint from the Warehouse",
+          "explanation": "Warehouses and Lakehouse SQL endpoints in the same workspace support cross-database queries with three-part names (database.schema.table), so a single T-SQL statement can join across them with no data movement."
+        },
+        {
+          "id": "q-7",
+          "sectionId": "sec-1",
+          "type": "fill-blank",
+          "content": "External tools such as Tabular Editor connect to Fabric semantic models for read/write operations through the ________ endpoint.",
+          "correctAnswer": [
+            "XMLA",
+            "xmla"
+          ],
+          "explanation": "The XMLA endpoint exposes semantic models to client tools (Tabular Editor, DAX Studio, SSMS). Read/write requires a capacity-backed workspace and the tenant setting enabled."
+        },
+        {
+          "id": "q-8",
+          "sectionId": "sec-1",
+          "type": "case-study",
+          "content": "**Scenario:** Fabrikam streams telemetry from 50,000 factory sensors. Events arrive via Azure Event Hubs. Engineers need sub-second interactive queries over the last 90 days, and operations must be alerted automatically when any sensor's temperature exceeds 90°C for 5 consecutive minutes.",
+          "correctAnswer": null,
+          "subQuestions": [
+            {
+              "id": "sub-1",
+              "type": "single-choice",
+              "content": "Which Fabric component should ingest the events from Event Hubs?",
+              "options": [
+                "Eventstream",
+                "Dataflow Gen2",
+                "Copy activity",
+                "OneLake shortcut"
+              ],
+              "correctAnswer": "Eventstream"
+            },
+            {
+              "id": "sub-2",
+              "type": "single-choice",
+              "content": "Where should the telemetry be stored for sub-second interactive queries?",
+              "options": [
+                "An Eventhouse (KQL database)",
+                "A Warehouse",
+                "A Lakehouse Files folder",
+                "A semantic model in import mode"
+              ],
+              "correctAnswer": "An Eventhouse (KQL database)"
+            },
+            {
+              "id": "sub-3",
+              "type": "single-choice",
+              "content": "Which component should raise the temperature alert?",
+              "options": [
+                "Activator (Reflex) rule on the stream",
+                "A scheduled notebook",
+                "A deployment pipeline",
+                "A capacity metrics alert"
+              ],
+              "correctAnswer": "Activator (Reflex) rule on the stream"
+            }
+          ],
+          "explanation": "Eventstream is the no-code ingestion path from Event Hubs; Eventhouses/KQL databases are purpose-built for high-volume, low-latency telemetry queries; Activator monitors streaming conditions and triggers alerts/actions when rules match."
+        },
+        {
+          "id": "q-9",
+          "sectionId": "sec-2",
+          "type": "code-snippet",
+          "content": "What does this T-SQL statement do in a Fabric Warehouse?\n\n```sql\nCOPY INTO dbo.Sales\nFROM 'https://storage.blob.core.windows.net/data/sales/*.parquet'\nWITH (FILE_TYPE = 'PARQUET');\n```",
+          "options": [
+            "Bulk-loads all matching Parquet files from external storage into the Sales table",
+            "Creates an external table over the Parquet files",
+            "Exports the Sales table to Parquet files",
+            "Creates a shortcut to the storage account"
+          ],
+          "correctAnswer": "Bulk-loads all matching Parquet files from external storage into the Sales table",
+          "explanation": "COPY INTO is the Warehouse's high-throughput ingestion statement — it reads the external files and physically loads the rows into the target table. It neither virtualizes (external table/shortcut) nor exports."
+        },
+        {
+          "id": "q-10",
+          "sectionId": "sec-2",
+          "type": "matching",
+          "content": "Match each Spark technique to its primary effect.",
+          "correctAnswer": null,
+          "pairs": [
+            {
+              "left": "df.cache()",
+              "right": "Keeps a reused DataFrame in memory across actions"
+            },
+            {
+              "left": "Broadcast join",
+              "right": "Avoids shuffling when joining to a small table"
+            },
+            {
+              "left": "repartition(n)",
+              "right": "Changes the number of partitions/parallelism"
+            },
+            {
+              "left": "OPTIMIZE",
+              "right": "Compacts many small Delta files into larger ones"
+            }
+          ],
+          "explanation": "cache() avoids recomputation, broadcasting ships the small side to every executor instead of shuffling the large side, repartition controls task parallelism, and OPTIMIZE fixes the small-files problem at the storage layer."
+        },
+        {
+          "id": "q-11",
+          "sectionId": "sec-2",
+          "type": "drag-drop",
+          "content": "Arrange the flow of a real-time architecture in Fabric from source to alert, in order.",
+          "options": [
+            "Events land in Azure Event Hubs",
+            "An Eventstream ingests and transforms the events",
+            "The stream is routed to an Eventhouse table",
+            "A KQL queryset powers a real-time dashboard",
+            "An Activator rule fires an alert on threshold breach"
+          ],
+          "correctAnswer": [
+            "Events land in Azure Event Hubs",
+            "An Eventstream ingests and transforms the events",
+            "The stream is routed to an Eventhouse table",
+            "A KQL queryset powers a real-time dashboard",
+            "An Activator rule fires an alert on threshold breach"
+          ],
+          "explanation": "The canonical Real-Time Intelligence flow: external broker → Eventstream (ingest/route) → Eventhouse (store/query) → dashboards for humans, with Activator watching the stream for actionable conditions."
+        },
+        {
+          "id": "q-12",
+          "sectionId": "sec-2",
+          "type": "fill-blank",
+          "content": "In PySpark, to make a DataFrame queryable with spark.sql() under the name `staging`, you call df.________(\"staging\").",
+          "correctAnswer": [
+            "createOrReplaceTempView",
+            "createOrReplaceTempView()"
+          ],
+          "explanation": "createOrReplaceTempView registers the DataFrame as a session-scoped view so SQL cells or spark.sql() can reference it by name."
+        },
+        {
+          "id": "q-13",
+          "sectionId": "sec-3",
+          "type": "single-choice",
+          "content": "After a semantic model refresh, the FIRST report query on a Direct Lake model is slow but subsequent queries are fast. What explains this?",
+          "options": [
+            "Columns are transcoded into memory on first access (on-demand paging)",
+            "The model silently fell back to DirectQuery",
+            "The capacity was paused",
+            "Query caching is disabled by default"
+          ],
+          "correctAnswer": "Columns are transcoded into memory on first access (on-demand paging)",
+          "explanation": "Direct Lake loads (transcodes) column segments from Parquet into memory lazily, on first use after a refresh/eviction. The initial query pays that cost; later queries hit warm memory. Fallback to DirectQuery would stay slow, not speed up."
+        },
+        {
+          "id": "q-14",
+          "sectionId": "sec-3",
+          "type": "multiple-choice",
+          "content": "A nightly Spark notebook intermittently fails. Which TWO places give you the most detail for diagnosing the failure?",
+          "options": [
+            "The notebook run's Spark application details in the Monitoring hub",
+            "The Spark history server / driver and executor logs",
+            "The OneLake file explorer",
+            "The semantic model's refresh history"
+          ],
+          "correctAnswer": [
+            "The notebook run's Spark application details in the Monitoring hub",
+            "The Spark history server / driver and executor logs"
+          ],
+          "explanation": "Monitoring hub surfaces each Spark application's status, duration, and error summary; drilling into the Spark UI/history server exposes stage-level failures and executor logs. File explorer and refresh history don't cover Spark job internals."
+        },
+        {
+          "id": "q-15",
+          "sectionId": "sec-3",
+          "type": "true-false",
+          "content": "Running OPTIMIZE followed by VACUUM on a Delta table can change the results returned by current queries against that table.",
+          "options": [
+            "true",
+            "false"
+          ],
+          "correctAnswer": "false",
+          "explanation": "Both are maintenance operations: OPTIMIZE rewrites the same rows into fewer files, and VACUUM removes only unreferenced old files. The table's current logical contents — and therefore query results — are unchanged (only time travel to old versions is affected)."
         }
       ]
     },
@@ -347,6 +721,197 @@
           ],
           "correctAnswer": "false",
           "explanation": "VACUUM only deletes files older than the retention threshold (default 7 days) that are no longer referenced by the table's transaction log. Files within retention are kept to support time travel."
+        },
+        {
+          "id": "q-11",
+          "sectionId": "sec-1",
+          "type": "single-choice",
+          "content": "A Power BI report in a Fabric workspace must be shared with 20 business users who must NOT get access to any other item in the workspace. What is the BEST approach?",
+          "options": [
+            "Share the report directly (item permissions) or distribute it via an app",
+            "Add the users as workspace Viewers",
+            "Export the report as PDF weekly",
+            "Add the users as workspace Members"
+          ],
+          "correctAnswer": "Share the report directly (item permissions) or distribute it via an app",
+          "explanation": "Item-level sharing (or an org app) scopes access to just that report. Any workspace role — even Viewer — exposes every item in the workspace."
+        },
+        {
+          "id": "q-12",
+          "sectionId": "sec-1",
+          "type": "multiple-choice",
+          "content": "Which TWO statements about Fabric Git integration are true?",
+          "options": [
+            "A workspace can be connected to a branch in Azure DevOps or GitHub",
+            "You can commit workspace changes to Git and update the workspace from Git",
+            "Connecting to Git automatically deploys changes to production",
+            "Git stores the data inside Lakehouse tables"
+          ],
+          "correctAnswer": [
+            "A workspace can be connected to a branch in Azure DevOps or GitHub",
+            "You can commit workspace changes to Git and update the workspace from Git"
+          ],
+          "explanation": "Git integration syncs item definitions between a workspace and a repo branch, bidirectionally. It versions metadata only (not table data) and doesn't deploy anywhere by itself — that's deployment pipelines or CI/CD automation."
+        },
+        {
+          "id": "q-13",
+          "sectionId": "sec-1",
+          "type": "fill-blank",
+          "content": "To automate Fabric REST API calls from CI/CD without any user signed in, you authenticate with a Microsoft Entra ________.",
+          "correctAnswer": [
+            "service principal",
+            "Service Principal"
+          ],
+          "explanation": "A service principal (app registration with a secret/certificate) is the non-interactive identity for Fabric REST APIs; it must be allowed in the tenant settings and granted workspace access."
+        },
+        {
+          "id": "q-14",
+          "sectionId": "sec-2",
+          "type": "code-snippet",
+          "content": "What does this PySpark structured streaming job do?\n\n```python\n(spark.readStream\n  .table(\"bronze_events\")\n  .writeStream\n  .option(\"checkpointLocation\", \"Files/checkpoints/silver\")\n  .trigger(availableNow=True)\n  .toTable(\"silver_events\"))\n```",
+          "options": [
+            "Processes all data not yet consumed since the last checkpoint, then stops",
+            "Runs continuously, processing events with sub-second latency",
+            "Reprocesses the entire bronze table on every run",
+            "Copies the bronze files without transaction guarantees"
+          ],
+          "correctAnswer": "Processes all data not yet consumed since the last checkpoint, then stops",
+          "explanation": "trigger(availableNow=True) runs the stream as an incremental batch: it consumes everything new since the checkpoint, commits, and terminates — ideal for scheduled jobs. The checkpoint prevents reprocessing; it is not a continuous low-latency stream."
+        },
+        {
+          "id": "q-15",
+          "sectionId": "sec-2",
+          "type": "matching",
+          "content": "Match each storage format to the scenario it fits best.",
+          "correctAnswer": null,
+          "pairs": [
+            {
+              "left": "Delta",
+              "right": "Managed tables needing ACID updates and time travel"
+            },
+            {
+              "left": "Parquet",
+              "right": "Immutable columnar files exchanged between engines"
+            },
+            {
+              "left": "CSV",
+              "right": "Simple raw text interchange with external partners"
+            },
+            {
+              "left": "JSON",
+              "right": "Semi-structured events with nested attributes"
+            }
+          ],
+          "explanation": "Delta adds a transaction log over Parquet for ACID/upserts; plain Parquet is the efficient interchange columnar format; CSV is lowest-common-denominator text; JSON carries nested, schema-flexible payloads."
+        },
+        {
+          "id": "q-16",
+          "sectionId": "sec-2",
+          "type": "drag-drop",
+          "content": "Arrange the steps of a metadata-driven ingestion framework in a Fabric notebook, in order.",
+          "options": [
+            "Read the list of source tables from a control/config table",
+            "Loop over each configured source entity",
+            "Invoke a parameterized child notebook with notebookutils.notebook.run",
+            "Write per-entity load status back to an audit table",
+            "Fail the pipeline if any entity load reported an error"
+          ],
+          "correctAnswer": [
+            "Read the list of source tables from a control/config table",
+            "Loop over each configured source entity",
+            "Invoke a parameterized child notebook with notebookutils.notebook.run",
+            "Write per-entity load status back to an audit table",
+            "Fail the pipeline if any entity load reported an error"
+          ],
+          "explanation": "Metadata-driven frameworks read configuration, iterate entities, delegate to a parameterized worker notebook, audit each result, and surface failures at the end so the orchestrator can react."
+        },
+        {
+          "id": "q-17",
+          "sectionId": "sec-2",
+          "type": "case-study",
+          "content": "**Scenario:** A silver-layer `dim_customer` table must keep full history: when a customer's address changes, the old row must be preserved with an end date and a new current row created (SCD Type 2). Loads run nightly from bronze.",
+          "correctAnswer": null,
+          "subQuestions": [
+            {
+              "id": "sub-1",
+              "type": "single-choice",
+              "content": "Which pattern implements the nightly load correctly?",
+              "options": [
+                "MERGE that expires matching current rows and inserts new current versions",
+                "INSERT OVERWRITE of the whole dimension each night",
+                "APPEND of every bronze row with no keys",
+                "DELETE then INSERT of only changed rows"
+              ],
+              "correctAnswer": "MERGE that expires matching current rows and inserts new current versions"
+            },
+            {
+              "id": "sub-2",
+              "type": "true-false",
+              "content": "Using mode(\"overwrite\") for this table would destroy the historical versions required by SCD Type 2.",
+              "options": [
+                "true",
+                "false"
+              ],
+              "correctAnswer": "true"
+            },
+            {
+              "id": "sub-3",
+              "type": "multiple-choice",
+              "content": "Which TWO columns are typically added to support SCD Type 2?",
+              "options": [
+                "effective_start_date / effective_end_date",
+                "is_current flag",
+                "A random UUID replacing the business key",
+                "A column storing the executing user's password hash"
+              ],
+              "correctAnswer": [
+                "effective_start_date / effective_end_date",
+                "is_current flag"
+              ]
+            }
+          ],
+          "explanation": "SCD2 is implemented with MERGE: matched-and-changed rows get end-dated (is_current = false) and a fresh row is inserted. Overwrite would erase history. Effective dating plus a current flag are the standard tracking columns."
+        },
+        {
+          "id": "q-18",
+          "sectionId": "sec-3",
+          "type": "single-choice",
+          "content": "A Fabric capacity consistently consumes more capacity units than provisioned. According to the throttling model, what happens FIRST as overload builds up?",
+          "options": [
+            "Interactive operations experience delays before jobs are rejected",
+            "All workspaces are immediately suspended",
+            "Data in OneLake becomes read-only",
+            "The capacity auto-upgrades to the next SKU and bills the difference"
+          ],
+          "correctAnswer": "Interactive operations experience delays before jobs are rejected",
+          "explanation": "Fabric smooths usage over time; sustained overload triggers progressive throttling — first interactive delays (20s+), then interactive rejection, then background rejection. Nothing is suspended instantly and SKUs never auto-upgrade."
+        },
+        {
+          "id": "q-19",
+          "sectionId": "sec-3",
+          "type": "fill-blank",
+          "content": "To investigate recent ingestion errors in an Eventhouse KQL database, you run the management command `.show ingestion ________`.",
+          "correctAnswer": [
+            "failures"
+          ],
+          "explanation": ".show ingestion failures lists recent ingestion errors with reasons, timestamps, and source details — the first stop when data isn't arriving in a KQL table."
+        },
+        {
+          "id": "q-20",
+          "sectionId": "sec-3",
+          "type": "multiple-choice",
+          "content": "A Direct Lake semantic model keeps falling back to DirectQuery, hurting performance. Which TWO changes reduce fallback?",
+          "options": [
+            "Keep table row counts and model size within the capacity SKU's Direct Lake guardrails",
+            "Base the model on Lakehouse tables instead of SQL views",
+            "Enable auto date/time for the model",
+            "Increase the report page refresh rate"
+          ],
+          "correctAnswer": [
+            "Keep table row counts and model size within the capacity SKU's Direct Lake guardrails",
+            "Base the model on Lakehouse tables instead of SQL views"
+          ],
+          "explanation": "Direct Lake falls back to DirectQuery when SKU guardrails (rows, model memory) are exceeded or when objects like SQL views force it — views are always fallback. Auto date/time and page refresh settings don't govern fallback."
         }
       ]
     }
