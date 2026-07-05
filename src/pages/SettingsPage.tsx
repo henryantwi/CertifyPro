@@ -223,6 +223,8 @@ export const SettingsPage = () => {
           exclusive
           onChange={(_, val: FontSizeScale | null) => val && setFontSize(val)}
           size="small"
+          fullWidth
+          sx={{ display: { xs: 'flex', sm: 'inline-flex' } }}
         >
           {FONT_SIZE_OPTIONS.map((opt) => (
             <ToggleButton key={opt.value} value={opt.value} sx={{ px: 2.5 }}>
@@ -264,6 +266,7 @@ export const SettingsPage = () => {
               color="error"
               startIcon={<Logout />}
               onClick={handleSignOut}
+              sx={{ width: { xs: '100%', sm: 'auto' }, alignSelf: { xs: 'stretch', sm: 'auto' } }}
             >
               Sign out
             </Button>
@@ -282,10 +285,10 @@ export const SettingsPage = () => {
       >
         <Stack divider={<Divider flexItem />} spacing={1}>
           <Stack
-            direction="row"
-            sx={{ alignItems: 'center', justifyContent: 'space-between', py: 1 }}
+            direction={{ xs: 'column', sm: 'row' }}
+            sx={{ alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between', py: 1, gap: 1 }}
           >
-            <Box>
+            <Box sx={{ flex: 1, minWidth: 0, pr: { sm: 2 } }}>
               <Typography sx={{ fontWeight: 500 }}>
                 Warn me at 10 / 5 / 1 min in exams
               </Typography>
@@ -299,10 +302,10 @@ export const SettingsPage = () => {
             />
           </Stack>
           <Stack
-            direction="row"
-            sx={{ alignItems: 'center', justifyContent: 'space-between', py: 1 }}
+            direction={{ xs: 'column', sm: 'row' }}
+            sx={{ alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between', py: 1, gap: 1 }}
           >
-            <Box>
+            <Box sx={{ flex: 1, minWidth: 0, pr: { sm: 2 } }}>
               <Typography sx={{ fontWeight: 500 }}>
                 Show confetti on success
               </Typography>

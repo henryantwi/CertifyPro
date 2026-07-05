@@ -6,6 +6,7 @@ import { FillBlankQuestion } from './FillBlankQuestion';
 import { MatchingQuestion } from './MatchingQuestion';
 import { HotspotQuestion } from './HotspotQuestion';
 import { CaseStudyQuestion } from './CaseStudyQuestion';
+import { markdownBodySx, choiceLabelSx } from './markdownStyles';
 
 interface Props {
   question: Question;
@@ -33,8 +34,7 @@ export const QuestionRenderer = ({ question, userAnswer, onChange, disabled }: P
                   control={<Radio />}
                   label={opt}
                   sx={{
-                    mb: 1,
-                    p: 1,
+                    ...choiceLabelSx,
                     border: '1px solid',
                     borderColor: userAnswer === opt ? 'primary.main' : 'divider',
                     borderRadius: 1,
@@ -70,8 +70,7 @@ export const QuestionRenderer = ({ question, userAnswer, onChange, disabled }: P
                   }
                   label={opt}
                   sx={{
-                    mb: 1,
-                    p: 1,
+                    ...choiceLabelSx,
                     border: '1px solid',
                     borderColor: selectedOptions.includes(opt) ? 'primary.main' : 'divider',
                     borderRadius: 1,
@@ -147,8 +146,8 @@ export const QuestionRenderer = ({ question, userAnswer, onChange, disabled }: P
   };
 
   return (
-    <Box>
-      <Box className="markdown-body" sx={{ mb: 4, typography: 'body1', fontSize: '1.1rem' }}>
+    <Box sx={{ maxWidth: '100%', overflow: 'hidden' }}>
+      <Box className="markdown-body" sx={{ mb: 4, typography: 'body1', fontSize: '1.1rem', ...markdownBodySx }}>
         <Markdown>{question.content}</Markdown>
       </Box>
       {question.imageUrl && question.type !== 'hotspot' && (

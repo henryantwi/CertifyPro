@@ -129,29 +129,39 @@ export const CertificationDetails = () => {
     <Box>
       <Paper
         sx={{
-          p: 4,
+          p: { xs: 2, sm: 3, md: 4 },
           mb: 4,
           color: '#fff',
-          // Text-free branded hero artwork (public/certs/<id>-hero.svg) with a
-          // light scrim; if the file doesn't exist the base color shows instead.
           backgroundColor: 'primary.main',
           background: `linear-gradient(90deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.1) 100%), url(/certs/${cert.id}-hero.svg) center / cover no-repeat, var(--mui-palette-primary-main, #2563eb)`,
         }}
       >
         <Typography variant="overline" fontWeight="bold">{cert.provider}</Typography>
-        <Typography variant="h3" fontWeight="bold" gutterBottom>{cert.title}</Typography>
-        <Typography variant="h6" sx={{ opacity: 0.9, mb: 4 }}>{cert.description}</Typography>
+        <Typography
+          variant="h3"
+          fontWeight="bold"
+          gutterBottom
+          sx={{ fontSize: { xs: '1.5rem', sm: '2rem', md: '3rem' }, wordBreak: 'break-word' }}
+        >
+          {cert.title}
+        </Typography>
+        <Typography
+          variant="h6"
+          sx={{ opacity: 0.9, mb: 4, fontSize: { xs: '1rem', sm: '1.25rem' } }}
+        >
+          {cert.description}
+        </Typography>
         
         {/* Direct buttons only for legacy certs without named tests */}
         {!testsLoading && (tests?.length ?? 0) === 0 && (
-          <Stack direction="row" spacing={2}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <Button
               variant="contained"
               color="secondary"
               size="large"
               startIcon={<PlayArrow />}
               onClick={() => navigate(`/practice/${cert.id}`)}
-              sx={{ fontWeight: 'bold' }}
+              sx={{ fontWeight: 'bold', width: { xs: '100%', sm: 'auto' } }}
             >
               Practice Mode
             </Button>
@@ -160,7 +170,12 @@ export const CertificationDetails = () => {
               size="large"
               startIcon={<Assessment />}
               onClick={() => navigate(`/exam/${cert.id}`)}
-              sx={{ color: 'white', borderColor: 'white', '&:hover': { borderColor: 'white', bgcolor: 'rgba(255,255,255,0.1)' } }}
+              sx={{
+                color: 'white',
+                borderColor: 'white',
+                width: { xs: '100%', sm: 'auto' },
+                '&:hover': { borderColor: 'white', bgcolor: 'rgba(255,255,255,0.1)' },
+              }}
             >
               Exam Simulation
             </Button>
@@ -186,16 +201,23 @@ export const CertificationDetails = () => {
                   return (
                   <Card key={test.id} variant="outlined">
                     <CardContent>
-                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1.5 }}>
-                        <Quiz color="primary" />
-                        <Typography variant="h6" sx={{ fontWeight: 600, flex: 1 }}>
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{ alignItems: 'flex-start', mb: 1.5, flexWrap: 'wrap' }}
+                      >
+                        <Quiz color="primary" sx={{ mt: 0.25, flexShrink: 0 }} />
+                        <Typography
+                          variant="h6"
+                          sx={{ fontWeight: 600, flex: 1, minWidth: 0, wordBreak: 'break-word' }}
+                        >
                           {test.title}
                         </Typography>
-                        <Chip label={`#${test.order}`} size="small" variant="outlined" />
+                        <Chip label={`#${test.order}`} size="small" variant="outlined" sx={{ flexShrink: 0 }} />
                       </Stack>
                       <Box sx={{ mb: 1.5, minHeight: 24 }}>
                         {stats ? (
-                          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
                             <Chip
                               icon={<EmojiEvents />}
                               label={`Best ${stats.best}%`}
@@ -212,12 +234,13 @@ export const CertificationDetails = () => {
                           </Typography>
                         )}
                       </Box>
-                      <Stack direction="row" spacing={1.5}>
+                      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                         <Button
                           variant="contained"
                           size="small"
                           startIcon={<PlayArrow />}
                           onClick={() => navigate(`/practice/${cert.id}/${test.id}`)}
+                          sx={{ width: { xs: '100%', sm: 'auto' } }}
                         >
                           Practice
                         </Button>
@@ -226,6 +249,7 @@ export const CertificationDetails = () => {
                           size="small"
                           startIcon={<Assessment />}
                           onClick={() => navigate(`/exam/${cert.id}/${test.id}`)}
+                          sx={{ width: { xs: '100%', sm: 'auto' } }}
                         >
                           Exam
                         </Button>

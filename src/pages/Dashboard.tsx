@@ -117,7 +117,7 @@ export const Dashboard = () => {
 
   return (
     <Box>
-      <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+      <Typography variant="h4" sx={{ fontWeight: 700, mb: 1, fontSize: { xs: '1.75rem', sm: '2.125rem' }, wordBreak: 'break-word' }}>
         Welcome back, {user?.displayName || 'Student'}!
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 4 }}>
@@ -179,7 +179,6 @@ export const Dashboard = () => {
                 <Typography
                   variant="caption"
                   sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}
-                  noWrap
                 >
                   {stat.caption}
                 </Typography>
@@ -196,6 +195,7 @@ export const Dashboard = () => {
       {attemptsError ? (
         <Alert
           severity="warning"
+          sx={{ flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'flex-start', sm: 'center' } }}
           action={
             <Button color="inherit" size="small" onClick={() => navigate('/catalog')}>
               Browse Catalog

@@ -72,7 +72,10 @@ export const AppLayout = ({ children }: { children?: React.ReactNode }) => {
   const location = useLocation();
 
   const theme = useTheme();
-  const isMdUp = useMediaQuery(theme.breakpoints.up('md'));
+  const isMdUp = useMediaQuery(theme.breakpoints.up('md'), {
+    noSsr: true,
+    defaultMatches: false,
+  });
 
   const [userAnchor, setUserAnchor] = useState<null | HTMLElement>(null);
   const [profileAnchor, setProfileAnchor] = useState<null | HTMLElement>(null);
@@ -89,6 +92,14 @@ export const AppLayout = ({ children }: { children?: React.ReactNode }) => {
     if (!isMdUp) setSidebarOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
+
+  // MUI can leave body overflow locked after the mobile drawer closes on first paint.
+  useEffect(() => {
+    if (!isMdUp && !sidebarOpen) {
+      document.body.style.removeProperty('overflow');
+      document.body.style.removeProperty('padding-right');
+    }
+  }, [isMdUp, sidebarOpen]);
 
   const handleUserMenu = (e: React.MouseEvent<HTMLElement>) =>
     setUserAnchor(e.currentTarget);
@@ -310,7 +321,14 @@ export const AppLayout = ({ children }: { children?: React.ReactNode }) => {
           <Typography
             variant="subtitle1"
             noWrap
-            sx={{ flexGrow: 1, fontWeight: 600, color: 'text.secondary' }}
+            sx={{
+              flexGrow: 1,
+              fontWeight: 600,
+              color: 'text.secondary',
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
           >
             {pageTitle}
           </Typography>
@@ -436,6 +454,9 @@ export const AppLayout = ({ children }: { children?: React.ReactNode }) => {
             xs: '100%',
             md: `calc(100% - ${sidebarOpen ? DRAWER_WIDTH : 0}px)`,
           },
+          maxWidth: '100%',
+          overflowX: 'hidden',
+          boxSizing: 'border-box',
           transition: 'width 0.2s',
           mt: 8,
         }}

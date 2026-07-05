@@ -213,7 +213,7 @@ export const LandingPage = () => {
               <Paper
                 elevation={0}
                 sx={{
-                  p: 4,
+                  p: { xs: 2, sm: 3, md: 4 },
                   height: '100%',
                   textAlign: 'center',
                   border: '1px solid',
@@ -296,7 +296,7 @@ export const LandingPage = () => {
 
       {/* CTA */}
       <Container maxWidth="md" sx={{ py: { xs: 8, md: 10 }, textAlign: 'center' }}>
-        <Typography variant="h3" sx={{ fontWeight: 800, mb: 2 }}>
+        <Typography variant="h3" sx={{ fontWeight: 800, mb: 2, fontSize: { xs: '1.75rem', sm: '2.25rem', md: '3rem' } }}>
           Start practicing in under a minute
         </Typography>
         <Typography color="text.secondary" sx={{ mb: 4, fontSize: '1.1rem' }}>
@@ -311,7 +311,7 @@ export const LandingPage = () => {
           <Button
             variant="contained"
             size="large"
-            sx={{ px: 4, py: 1.5 }}
+            sx={{ px: 4, py: 1.5, width: { xs: '100%', sm: 'auto' } }}
             onClick={() => navigate('/login')}
           >
             Sign in to get started
@@ -319,7 +319,7 @@ export const LandingPage = () => {
           <Button
             variant="outlined"
             size="large"
-            sx={{ px: 4, py: 1.5 }}
+            sx={{ px: 4, py: 1.5, width: { xs: '100%', sm: 'auto' } }}
             onClick={() => navigate('/practice/demo')}
           >
             Try sample questions

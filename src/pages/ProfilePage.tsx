@@ -274,13 +274,18 @@ export const ProfilePage = () => {
         />
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
           {editing ? (
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 0.5 }}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={1}
+              sx={{ alignItems: { xs: 'stretch', sm: 'center' }, mb: 0.5 }}
+            >
               <TextField
                 size="small"
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
                 disabled={saving}
                 autoFocus
+                sx={{ flex: 1, minWidth: 0 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void handleSaveName();
                   if (e.key === 'Escape') {
@@ -308,8 +313,8 @@ export const ProfilePage = () => {
               </IconButton>
             </Stack>
           ) : (
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 0.5 }}>
-              <Typography variant="h4" sx={{ fontWeight: 700 }}>
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', mb: 0.5, flexWrap: 'wrap' }}>
+              <Typography variant="h4" sx={{ fontWeight: 700, fontSize: { xs: '1.75rem', sm: '2.125rem' }, wordBreak: 'break-word' }}>
                 {user?.displayName || 'Anonymous'}
               </Typography>
               {user && (
@@ -349,7 +354,7 @@ export const ProfilePage = () => {
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' },
+          gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
           gap: 2,
           mb: 3,
         }}
@@ -381,8 +386,8 @@ export const ProfilePage = () => {
       {/* Activity heatmap */}
       <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 3 }, mb: 3 }}>
         <Stack
-          direction="row"
-          sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}
+          direction={{ xs: 'column', sm: 'row' }}
+          sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, mb: 2, gap: 0.5 }}
         >
           <Typography variant="h6" sx={{ fontWeight: 600 }}>
             Activity (last 52 weeks)

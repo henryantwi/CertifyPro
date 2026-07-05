@@ -34,7 +34,7 @@ export const Login = () => {
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'background.default', p: 2 }}>
       <Paper variant="outlined" sx={{ p: { xs: 4, sm: 6 }, maxWidth: 400, width: '100%', textAlign: 'center', borderRadius: 2 }}>
-        <Typography variant="h4" sx={{ fontWeight: 700 }} gutterBottom>Sign In</Typography>
+        <Typography variant="h4" sx={{ fontWeight: 700, fontSize: { xs: '1.75rem', sm: '2.125rem' } }} gutterBottom>Sign In</Typography>
         <Typography color="text.secondary" sx={{ mb: 4 }}>
           Access your practice exams and analytics
         </Typography>

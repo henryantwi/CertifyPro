@@ -142,7 +142,7 @@ export const CertificationCatalog = () => {
 
   return (
     <Box>
-      <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+      <Typography variant="h4" sx={{ fontWeight: 700, mb: 1, fontSize: { xs: '1.75rem', sm: '2.125rem' } }}>
         Certification Catalog
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 3 }}>

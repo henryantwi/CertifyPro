@@ -20,6 +20,8 @@ import {
   Backdrop,
   IconButton,
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import {
   Upload,
   Download,
@@ -431,6 +433,8 @@ const makeBlankTest = (order: number): EditableTest => ({
 });
 
 export const AdminDashboard = () => {
+  const theme = useTheme();
+  const isSmUp = useMediaQuery(theme.breakpoints.up('sm'));
   const [activeStep, setActiveStep] = useState(0);
   const [inputTab, setInputTab] = useState<'paste' | 'upload'>('paste');
   const [rawJson, setRawJson] = useState('');
@@ -731,15 +735,15 @@ export const AdminDashboard = () => {
 
   return (
     <Box>
-      <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 0.5 }}>
+      <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 0.5, fontSize: { xs: '1.75rem', sm: '2.125rem' } }}>
         Admin Portal
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 4 }}>
         Import a certification, preview every question, fix issues inline, then publish.
       </Typography>
 
-      <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3 }}>
-        <Stepper activeStep={activeStep} alternativeLabel>
+      <Paper sx={{ p: { xs: 2, sm: 3 }, mb: 3, overflowX: 'auto' }}>
+        <Stepper activeStep={activeStep} alternativeLabel={isSmUp} orientation={isSmUp ? 'horizontal' : 'vertical'}>
           {STEPS.map((label) => (
             <Step key={label}>
               <StepLabel>{label}</StepLabel>
@@ -810,7 +814,7 @@ export const AdminDashboard = () => {
                   />
                 </Suspense>
               </Box>
-              <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' }, flexWrap: 'wrap' }}>
                 <Button
                   variant="contained"
                   startIcon={processing ? <CircularProgress size={18} color="inherit" /> : <CheckCircle />}
@@ -952,9 +956,9 @@ export const AdminDashboard = () => {
 
           <Paper sx={{ p: { xs: 2, sm: 3 } }}>
             <Stack
-              direction="row"
+              direction={{ xs: 'column', sm: 'row' }}
               spacing={2}
-              sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}
+              sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}
             >
               <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                 Domains
@@ -999,7 +1003,7 @@ export const AdminDashboard = () => {
                       onChange={(e) =>
                         updateSection(idx, { ...section, order: Number(e.target.value) || 0 })
                       }
-                      sx={{ width: 100 }}
+                      sx={{ width: { xs: '100%', sm: 100 } }}
                     />
                     <Tooltip title="Delete domain">
                       <IconButton
@@ -1018,9 +1022,9 @@ export const AdminDashboard = () => {
 
           <Paper sx={{ p: { xs: 2, sm: 3 } }}>
             <Stack
-              direction="row"
+              direction={{ xs: 'column', sm: 'row' }}
               spacing={2}
-              sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 2 }}
+              sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}
             >
               <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                 Tests &amp; questions
@@ -1052,7 +1056,7 @@ export const AdminDashboard = () => {
             )}
           </Paper>
 
-          <Paper sx={{ p: { xs: 2, sm: 3 }, position: 'sticky', bottom: 16 }}>
+          <Paper sx={{ p: { xs: 2, sm: 3 }, position: 'sticky', bottom: { xs: 0, sm: 16 }, pb: { xs: 'max(16px, env(safe-area-inset-bottom))', sm: undefined } }}>
             <Stack
               direction={{ xs: 'column', sm: 'row' }}
               spacing={2}
@@ -1063,12 +1067,13 @@ export const AdminDashboard = () => {
                   ? 'Looks good — ready to publish.'
                   : 'Fix all validation errors above to enable publish.'}
               </Typography>
-              <Stack direction="row" spacing={2}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ width: { xs: '100%', sm: 'auto' } }}>
                 <Button
                   variant="text"
                   startIcon={<RestartAlt />}
                   onClick={handleDiscard}
                   disabled={publishing}
+                  fullWidth={!isSmUp}
                 >
                   Discard
                 </Button>
@@ -1092,6 +1097,7 @@ export const AdminDashboard = () => {
                       }
                       onClick={handlePublish}
                       disabled={!canPublish || publishing}
+                      fullWidth={!isSmUp}
                     >
                       Publish certification
                     </Button>

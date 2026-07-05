@@ -19,7 +19,9 @@ import {
   Checkbox,
 } from '@mui/material';
 import { CheckCircle, Cancel } from '@mui/icons-material';
+import Markdown from 'react-markdown';
 import type { SubQuestion } from '../../types';
+import { markdownBodySx, choiceLabelSx } from './markdownStyles';
 
 interface Props {
   subQuestions: SubQuestion[];
@@ -42,7 +44,7 @@ export const CaseStudyQuestion = ({ subQuestions, userAnswer, onChange, disabled
   const set = (id: string, value: string | string[]) => onChange({ ...answer, [id]: value });
 
   return (
-    <Box>
+    <Box sx={{ maxWidth: '100%', overflow: 'hidden' }}>
       {subQuestions.map((sq, i) => {
         const a = answer[sq.id];
         const options = Array.isArray(sq.options) ? sq.options : [];
@@ -50,7 +52,7 @@ export const CaseStudyQuestion = ({ subQuestions, userAnswer, onChange, disabled
         const correct = disabled && isSubCorrect(sq, a);
 
         return (
-          <Paper key={sq.id} variant="outlined" sx={{ p: 2, mb: 2 }}>
+          <Paper key={sq.id} variant="outlined" sx={{ p: 2, mb: 2, overflow: 'hidden', maxWidth: '100%' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
               <Typography variant="subtitle2" color="text.secondary">
                 Part {i + 1}
@@ -62,7 +64,9 @@ export const CaseStudyQuestion = ({ subQuestions, userAnswer, onChange, disabled
                   <Cancel color="error" fontSize="small" />
                 ))}
             </Box>
-            <Typography sx={{ mb: 1.5 }}>{sq.content}</Typography>
+            <Box className="markdown-body" sx={{ mb: 1.5, typography: 'body1', ...markdownBodySx }}>
+              <Markdown>{sq.content}</Markdown>
+            </Box>
 
             {isMulti ? (
               <FormControl component="fieldset" disabled={disabled}>
@@ -84,6 +88,7 @@ export const CaseStudyQuestion = ({ subQuestions, userAnswer, onChange, disabled
                           />
                         }
                         label={opt}
+                        sx={choiceLabelSx}
                       />
                     );
                   })}
@@ -93,7 +98,7 @@ export const CaseStudyQuestion = ({ subQuestions, userAnswer, onChange, disabled
               <FormControl component="fieldset" disabled={disabled}>
                 <RadioGroup value={(a as string) ?? ''} onChange={(e) => set(sq.id, e.target.value)}>
                   {(sq.type === 'true-false' ? ['true', 'false'] : options).map((opt, oi) => (
-                    <FormControlLabel key={oi} value={opt} control={<Radio />} label={opt} />
+                    <FormControlLabel key={oi} value={opt} control={<Radio />} label={opt} sx={choiceLabelSx} />
                   ))}
                 </RadioGroup>
               </FormControl>

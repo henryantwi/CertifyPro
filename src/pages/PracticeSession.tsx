@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { Box, Typography, Button, Paper, CircularProgress, Stack, Drawer, List, ListItem, ListItemButton, Divider, IconButton, Alert, AlertTitle, LinearProgress, Chip } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { collection, query, where, getDocs, getDoc, doc, addDoc } from 'firebase/firestore';
@@ -15,6 +15,15 @@ import { useBookmarks } from '../hooks/useBookmarks';
 import { ResultsReview } from '../components/results/ResultsReview';
 import { calculateScore, isAnswerCorrect, isAnswered } from '../lib/scoring';
 import { useAppStore } from '../store/useStore';
+import { markdownBodySx } from '../components/questions/markdownStyles';
+import {
+  clearSessionProgress,
+  orderQuestionsByIds,
+  practiceProgressKey,
+  readSessionJson,
+  writeSessionJson,
+  type PracticeProgress,
+} from '../lib/sessionProgress';
 
 export const PracticeSession = () => {
   const { id, testId } = useParams<{ id: string; testId?: string }>();
@@ -34,6 +43,34 @@ export const PracticeSession = () => {
   const [score, setScore] = useState(0);
   /** When set, the session runs only these question ids (retaking mistakes). */
   const [retakeIds, setRetakeIds] = useState<string[] | null>(null);
+  const [questionOrder, setQuestionOrder] = useState<string[]>([]);
+  const [sessionReady, setSessionReady] = useState(false);
+
+  const progressKey = id ? practiceProgressKey(testId ?? id) : '';
+
+  const persistProgress = useCallback(() => {
+    if (!progressKey || !sessionReady || showResults || questionOrder.length === 0) return;
+    const payload: PracticeProgress = {
+      questionIds: questionOrder,
+      retakeIds,
+      currentIndex,
+      answers,
+      revealed,
+      flagged,
+      startTime: startTimeRef.current,
+    };
+    writeSessionJson(progressKey, payload);
+  }, [
+    progressKey,
+    sessionReady,
+    showResults,
+    questionOrder,
+    retakeIds,
+    currentIndex,
+    answers,
+    revealed,
+    flagged,
+  ]);
 
   const { data: questions, isLoading } = useQuery({
     queryKey: ['questions', testId ?? id],
@@ -113,15 +150,82 @@ export const PracticeSession = () => {
     },
   });
 
-  if (isLoading) return <Box sx={{ display: 'flex', justifyContent: 'center', p: 4, height: '100vh', alignItems: 'center' }}><CircularProgress /></Box>;
-  if (!questions || questions.length === 0) return <Typography color="error" sx={{ p: 4 }}>No questions found for this certification.</Typography>;
+  // Restore or start a new practice session once questions load.
+  useEffect(() => {
+    if (!id || !questions || questions.length === 0 || sessionReady) return;
 
-  // Active question set — the full test, or just the missed ones on a retake.
-  const sessionQuestions = retakeIds
-    ? questions.filter(q => retakeIds.includes(q.id))
-    : questions;
+    const saved = readSessionJson<PracticeProgress>(progressKey);
+    if (saved?.questionIds?.length) {
+      const restored = orderQuestionsByIds(questions, saved.questionIds);
+      if (restored.length > 0) {
+        setQuestionOrder(saved.questionIds);
+        setRetakeIds(saved.retakeIds ?? null);
+        setCurrentIndex(
+          Math.min(Math.max(0, saved.currentIndex ?? 0), restored.length - 1),
+        );
+        setAnswers(saved.answers ?? {});
+        setRevealed(saved.revealed ?? {});
+        setFlagged(saved.flagged ?? {});
+        if (saved.startTime) startTimeRef.current = saved.startTime;
+        setSessionReady(true);
+        return;
+      }
+    }
+
+    const shuffled = sampleN(questions, questions.length);
+    const ids = shuffled.map(q => q.id);
+    startTimeRef.current = new Date().toISOString();
+    setQuestionOrder(ids);
+    setSessionReady(true);
+    writeSessionJson(progressKey, {
+      questionIds: ids,
+      retakeIds: null,
+      currentIndex: 0,
+      answers: {},
+      revealed: {},
+      flagged: {},
+      startTime: startTimeRef.current,
+    } satisfies PracticeProgress);
+  }, [id, questions, sessionReady, progressKey]);
+
+  useEffect(() => {
+    persistProgress();
+  }, [persistProgress]);
+
+  useEffect(() => {
+    const flush = () => persistProgress();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, [persistProgress]);
+
+  const sessionQuestions = useMemo(() => {
+    if (!questions || questionOrder.length === 0) return [];
+    const ordered = orderQuestionsByIds(questions, questionOrder);
+    return retakeIds ? ordered.filter(q => retakeIds.includes(q.id)) : ordered;
+  }, [questions, questionOrder, retakeIds]);
+
+  if (isLoading || !sessionReady) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', p: 4, height: '100dvh', alignItems: 'center' }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+  if (!questions || questions.length === 0 || sessionQuestions.length === 0) {
+    return <Typography color="error" sx={{ p: 4 }}>No questions found for this certification.</Typography>;
+  }
 
   const question = sessionQuestions[currentIndex];
+  if (!question) {
+    return <Typography color="error" sx={{ p: 4 }}>Could not load this question.</Typography>;
+  }
   const isRevealed = revealed[question.id];
   const currentAnswer = answers[question.id];
 
@@ -150,6 +254,7 @@ export const PracticeSession = () => {
     const finalScore = calculateScore(sessionQuestions, answers);
     setScore(finalScore);
     setShowResults(true);
+    if (progressKey) clearSessionProgress(progressKey);
 
     // Record the practice attempt (signed-in, non-demo only). Fire-and-forget —
     // results show immediately, mirroring the exam save pattern.
@@ -180,12 +285,27 @@ export const PracticeSession = () => {
   };
 
   const resetSession = (nextRetakeIds: string[] | null) => {
+    if (progressKey) clearSessionProgress(progressKey);
     setRetakeIds(nextRetakeIds);
     setShowResults(false);
     setAnswers({});
     setRevealed({});
     setCurrentIndex(0);
     startTimeRef.current = new Date().toISOString();
+    if (nextRetakeIds === null) {
+      setSessionReady(false);
+      setQuestionOrder([]);
+    } else if (questionOrder.length > 0) {
+      writeSessionJson(progressKey, {
+        questionIds: questionOrder,
+        retakeIds: nextRetakeIds,
+        currentIndex: 0,
+        answers: {},
+        revealed: {},
+        flagged: {},
+        startTime: startTimeRef.current,
+      } satisfies PracticeProgress);
+    }
   };
 
   if (showResults) {
@@ -193,7 +313,7 @@ export const PracticeSession = () => {
       .filter(q => !isAnswerCorrect(q, answers[q.id]))
       .map(q => q.id);
     return (
-      <Box sx={{ p: 4, maxWidth: 900, mx: 'auto', mt: 4, pb: 8 }}>
+      <Box sx={{ p: { xs: 2, sm: 4 }, maxWidth: 900, mx: 'auto', mt: { xs: 2, sm: 4 }, pb: 8 }}>
         {score >= 80 && successConfetti && <Confetti recycle={false} numberOfPieces={500} />}
         <ResultsReview
           questions={sessionQuestions}
@@ -210,36 +330,109 @@ export const PracticeSession = () => {
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', height: '100vh', position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1200, bgcolor: 'background.default' }}>
+    <Box sx={{
+      display: 'flex',
+      flexDirection: 'column',
+      height: '100dvh',
+      maxHeight: '100dvh',
+      position: 'fixed',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      zIndex: 1200,
+      bgcolor: 'background.default',
+      overflow: 'hidden',
+    }}>
       {/* Header */}
-      <Paper elevation={1} sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: 0 }}>
-        <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-          <Button startIcon={<ArrowBack />} onClick={() => navigate(`/catalog/${id}`)}>
-            Exit Practice
+      <Paper
+        elevation={1}
+        sx={{
+          p: { xs: 1.5, sm: 2 },
+          display: 'flex',
+          flexDirection: { xs: 'column', sm: 'row' },
+          alignItems: { xs: 'stretch', sm: 'center' },
+          justifyContent: 'space-between',
+          gap: { xs: 1, sm: 0 },
+          borderRadius: 0,
+          flexShrink: 0,
+        }}
+      >
+        <Stack
+          direction="row"
+          spacing={{ xs: 1, sm: 2 }}
+          sx={{ alignItems: 'center', minWidth: 0, flexWrap: 'wrap' }}
+        >
+          <Button
+            startIcon={<ArrowBack />}
+            onClick={() => navigate(`/catalog/${id}`)}
+            size="small"
+            sx={{ flexShrink: 0 }}
+          >
+            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+              Exit Practice
+            </Box>
+            <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+              Exit
+            </Box>
           </Button>
-          <Typography variant="h6" fontWeight="bold">
-            Practice Mode{test?.title ? ` — ${test.title}` : ''}
-          </Typography>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
+              variant="h6"
+              fontWeight="bold"
+              sx={{ fontSize: { xs: '1rem', sm: '1.25rem' }, lineHeight: 1.2 }}
+            >
+              Practice Mode
+              {test?.title && (
+                <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>
+                  {` — ${test.title}`}
+                </Box>
+              )}
+            </Typography>
+            {test?.title && (
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                noWrap
+                sx={{ display: { xs: 'block', md: 'none' } }}
+              >
+                {test.title}
+              </Typography>
+            )}
+          </Box>
           {retakeIds && (
             <Chip label="Reviewing mistakes" color="warning" size="small" variant="outlined" />
           )}
         </Stack>
-        <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
-          <Typography variant="body2" color="text.secondary">
-            Question {currentIndex + 1} of {sessionQuestions.length}
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: 'center',
+            justifyContent: { xs: 'space-between', sm: 'flex-end' },
+            width: { xs: '100%', sm: 'auto' },
+          }}
+        >
+          <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
+            {currentIndex + 1} / {sessionQuestions.length}
           </Typography>
-          <Button variant="outlined" onClick={() => setDrawerOpen(true)}>
-            Question Navigator
+          <Button variant="outlined" size="small" onClick={() => setDrawerOpen(true)}>
+            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+              Question Navigator
+            </Box>
+            <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+              Navigator
+            </Box>
           </Button>
         </Stack>
       </Paper>
-      <LinearProgress variant="determinate" value={((currentIndex + 1) / sessionQuestions.length) * 100} sx={{ height: 4 }} />
+      <LinearProgress variant="determinate" value={((currentIndex + 1) / sessionQuestions.length) * 100} sx={{ height: 4, flexShrink: 0 }} />
 
       {/* Main Content Area */}
-      <Box sx={{ display: 'flex', flexGrow: 1, overflow: 'hidden' }}>
+      <Box sx={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
         
         {/* Question Area */}
-        <Box sx={{ flexGrow: 1, overflowY: 'auto', p: 4, display: 'flex', justifyContent: 'center' }}>
+        <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', p: { xs: 2, sm: 3, md: 4 }, display: 'flex', justifyContent: 'center' }}>
           <Box sx={{ maxWidth: 800, width: '100%' }}>
             
             <Stack direction="row" sx={{ justifyContent: 'space-between', mb: 2 }}>
@@ -268,7 +461,7 @@ export const PracticeSession = () => {
                 sx={{ mt: 4, '& .MuiAlert-message': { width: '100%' } }}
               >
                 <AlertTitle>{isCorrect() ? "Correct!" : "Incorrect"}</AlertTitle>
-                <Box className="markdown-body" sx={{ mt: 2 }}>
+                <Box className="markdown-body" sx={{ mt: 2, ...markdownBodySx }}>
                   <Markdown>{question.explanation}</Markdown>
                 </Box>
               </Alert>
@@ -282,7 +475,7 @@ export const PracticeSession = () => {
           anchor="right"
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          sx={{ zIndex: 1300, '& .MuiDrawer-paper': { width: 320, p: 2 } }}
+          sx={{ zIndex: 1300, '& .MuiDrawer-paper': { width: { xs: '100%', sm: 320 }, maxWidth: '100vw', p: 2 } }}
         >
           <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
             <Typography variant="h6" fontWeight="bold">Navigator</Typography>
@@ -318,8 +511,84 @@ export const PracticeSession = () => {
         </Drawer>
       </Box>
 
-      {/* Footer Controls */}
-      <Paper elevation={4} sx={{ p: 2, display: 'flex', justifyContent: 'space-between', borderRadius: 0, zIndex: 2 }}>
+      {/* Footer Controls — mobile */}
+      <Paper
+        elevation={8}
+        sx={{
+          display: { xs: 'block', sm: 'none' },
+          p: 1.5,
+          pb: 'max(12px, env(safe-area-inset-bottom))',
+          borderRadius: 0,
+          zIndex: 3,
+          flexShrink: 0,
+          borderTop: 1,
+          borderColor: 'divider',
+        }}
+      >
+        <Stack spacing={1}>
+          {!isRevealed ? (
+            <Button
+              variant="contained"
+              color="primary"
+              fullWidth
+              onClick={handleCheckAnswer}
+              disabled={!isAnswered(question, currentAnswer)}
+            >
+              Check Answer
+            </Button>
+          ) : (
+            <Button
+              variant="contained"
+              color="secondary"
+              fullWidth
+              onClick={() => {
+                setRevealed(prev => ({ ...prev, [question.id]: false }));
+                setAnswers(prev => ({ ...prev, [question.id]: undefined }));
+              }}
+            >
+              Retry Question
+            </Button>
+          )}
+          <Stack direction="row" spacing={1}>
+            <Button
+              variant="outlined"
+              startIcon={<ChevronLeft />}
+              disabled={currentIndex === 0}
+              onClick={handlePrev}
+              sx={{ flex: 1 }}
+            >
+              Prev
+            </Button>
+            {currentIndex < sessionQuestions.length - 1 ? (
+              <Button
+                variant="contained"
+                endIcon={<ChevronRight />}
+                onClick={handleNext}
+                sx={{ flex: 1 }}
+              >
+                Next
+              </Button>
+            ) : (
+              <Button variant="contained" color="success" onClick={handleFinish} sx={{ flex: 1 }}>
+                Finish
+              </Button>
+            )}
+          </Stack>
+        </Stack>
+      </Paper>
+
+      {/* Footer Controls — tablet/desktop */}
+      <Paper
+        elevation={4}
+        sx={{
+          display: { xs: 'none', sm: 'flex' },
+          p: 2,
+          justifyContent: 'space-between',
+          borderRadius: 0,
+          zIndex: 2,
+          flexShrink: 0,
+        }}
+      >
         <Button 
           variant="outlined" 
           startIcon={<ChevronLeft />} 

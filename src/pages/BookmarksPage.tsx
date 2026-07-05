@@ -243,7 +243,7 @@ export const BookmarksPage = () => {
 
   return (
     <Box>
-      <Typography variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
+      <Typography variant="h4" sx={{ fontWeight: 700, mb: 1, fontSize: { xs: '1.75rem', sm: '2.125rem' } }}>
         Bookmarks
       </Typography>
       <Typography color="text.secondary" sx={{ mb: 4 }}>
@@ -257,7 +257,7 @@ export const BookmarksPage = () => {
           const certTitle = certMap?.[bookmark.certificationId] || bookmark.certificationId;
 
           return (
-            <Paper key={bookmark.id} variant="outlined" sx={{ p: 3 }}>
+            <Paper key={bookmark.id} variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
               <Box
                 sx={{
                   display: 'flex',
@@ -274,6 +274,7 @@ export const BookmarksPage = () => {
                     size="small"
                     color="primary"
                     variant="outlined"
+                    sx={{ maxWidth: { xs: '100%', sm: 280 } }}
                   />
                   {question && (
                     <Chip label={question.type} size="small" variant="outlined" />

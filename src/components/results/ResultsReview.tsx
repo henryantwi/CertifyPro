@@ -80,10 +80,10 @@ export const ResultsReview = ({
       : questions;
 
   return (
-    <Box>
+    <Box sx={{ maxWidth: '100%', overflowX: 'hidden' }}>
       {/* Summary Card */}
-      <Paper sx={{ p: 4, mb: 4, textAlign: 'center' }}>
-        <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 1 }}>
+      <Paper sx={{ p: { xs: 2.5, sm: 4 }, mb: 4, textAlign: 'center' }}>
+        <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 1, fontSize: { xs: '1.5rem', sm: '2.125rem' } }}>
           {mode === 'exam' ? 'Exam Completed' : 'Practice Completed'}
         </Typography>
 
@@ -93,6 +93,7 @@ export const ResultsReview = ({
             fontWeight: 800,
             color: passed ? 'success.main' : 'error.main',
             my: 2,
+            fontSize: { xs: '2.5rem', sm: '3.75rem' },
           }}
         >
           {score}%
@@ -114,7 +115,7 @@ export const ResultsReview = ({
         <Box
           sx={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(4, 1fr)',
+            gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' },
             gap: 2,
             maxWidth: 640,
             mx: 'auto',
@@ -142,16 +143,20 @@ export const ResultsReview = ({
           ))}
         </Box>
 
-        <Stack direction="row" spacing={2} sx={{ justifyContent: 'center', flexWrap: 'wrap', rowGap: 1.5 }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={2}
+          sx={{ justifyContent: 'center', alignItems: 'stretch' }}
+        >
           {onRetryIncorrect && questions.length - correct > 0 && (
-            <Button variant="contained" color="warning" onClick={onRetryIncorrect}>
+            <Button variant="contained" color="warning" onClick={onRetryIncorrect} fullWidth={false} sx={{ width: { xs: '100%', sm: 'auto' } }}>
               Practice mistakes ({questions.length - correct})
             </Button>
           )}
-          <Button variant="outlined" onClick={onReturnToStart}>
+          <Button variant="outlined" onClick={onReturnToStart} sx={{ width: { xs: '100%', sm: 'auto' } }}>
             {mode === 'exam' ? 'New Exam' : 'New Practice'}
           </Button>
-          <Button variant="contained" onClick={onGoToCatalog}>
+          <Button variant="contained" onClick={onGoToCatalog} sx={{ width: { xs: '100%', sm: 'auto' } }}>
             Back to Catalog
           </Button>
         </Stack>
@@ -186,17 +191,18 @@ export const ResultsReview = ({
 
       {/* Per-question breakdown */}
       <Stack
-        direction="row"
+        direction={{ xs: 'column', sm: 'row' }}
         spacing={2}
-        sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 3 }}
+        sx={{ alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'space-between', mb: 3, gap: 1 }}
       >
-        <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
+        <Typography variant="h5" sx={{ fontWeight: 'bold', fontSize: { xs: '1.25rem', sm: '1.5rem' } }}>
           Detailed Review
         </Typography>
         <ToggleButtonGroup
           size="small"
           exclusive
           value={reviewFilter}
+          sx={{ alignSelf: { xs: 'stretch', sm: 'auto' } }}
           onChange={(_, v) => v && setReviewFilter(v)}
         >
           <ToggleButton value="all">All ({questions.length})</ToggleButton>
@@ -227,7 +233,7 @@ export const ResultsReview = ({
         const showCorrectLine = !rendererShowsAnswer;
 
         return (
-          <Paper key={q.id} sx={{ p: 3, mb: 3 }} variant="outlined">
+          <Paper key={q.id} sx={{ p: { xs: 2, sm: 3 }, mb: 3, overflow: 'hidden', maxWidth: '100%' }} variant="outlined">
             {/* Question header */}
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>

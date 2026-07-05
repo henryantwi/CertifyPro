@@ -1,4 +1,4 @@
-import { Box, Typography, Paper, CircularProgress, Chip, Alert } from '@mui/material';
+import { Box, Typography, Paper, CircularProgress, Chip, Alert, Stack } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { collection, query, where, getDocs } from 'firebase/firestore';
@@ -156,11 +156,11 @@ const CertBarChart = ({
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       {data.map(item => (
         <Box key={item.certId}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-            <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5, gap: 1, flexDirection: { xs: 'column', sm: 'row' } }}>
+            <Typography variant="body2" sx={{ fontWeight: 500, minWidth: 0 }}>
               {item.title.length > 45 ? item.title.slice(0, 45) + '…' : item.title}
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
               {item.avg}% avg · {item.count} attempt{item.count !== 1 ? 's' : ''}
             </Typography>
           </Box>
@@ -291,7 +291,7 @@ export const AnalyticsPage = () => {
 
   return (
     <Box>
-      <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 1 }}>Analytics</Typography>
+      <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 1, fontSize: { xs: '1.75rem', sm: '2.125rem' } }}>Analytics</Typography>
       <Typography color="text.secondary" sx={{ mb: 4 }}>
         Track your performance across all certifications and sessions.
       </Typography>
@@ -300,7 +300,7 @@ export const AnalyticsPage = () => {
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
+          gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' },
           gap: 3,
           mb: 5,
         }}
@@ -309,12 +309,12 @@ export const AnalyticsPage = () => {
           <Paper
             key={stat.label}
             elevation={0}
-            sx={{ p: 3, border: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 2 }}
+            sx={{ p: { xs: 2, sm: 3 }, border: '1px solid', borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 2 }}
           >
-            <Box sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 2, color: stat.color }}>
+            <Box sx={{ p: 1.5, bgcolor: 'action.hover', borderRadius: 2, color: stat.color, flexShrink: 0 }}>
               {stat.icon}
             </Box>
-            <Box>
+            <Box sx={{ minWidth: 0 }}>
               <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
                 {stat.value}
               </Typography>
@@ -336,7 +336,7 @@ export const AnalyticsPage = () => {
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '7fr 5fr' }, gap: 4 }}>
           {/* Score over time */}
           <Paper elevation={0} sx={{ p: 3, border: '1px solid', borderColor: 'divider' }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, mb: 2, gap: 1, flexDirection: { xs: 'column', sm: 'row' } }}>
               <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
                 Score Over Time
               </Typography>
@@ -370,25 +370,43 @@ export const AnalyticsPage = () => {
                 key={a.id}
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: '1fr auto auto auto',
-                  gap: 2,
+                  gridTemplateColumns: {
+                    xs: '1fr',
+                    sm: '1fr auto auto auto',
+                  },
+                  gap: { xs: 0.75, sm: 2 },
                   alignItems: 'center',
-                  py: 1,
+                  py: 1.5,
                   borderBottom: '1px solid',
                   borderColor: 'divider',
                 }}
               >
-                <Typography variant="body2" noWrap>
+                <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>
                   {certMap?.[a.certificationId] || a.certificationId}
                   {a.testTitle ? ` — ${a.testTitle}` : ''}
                 </Typography>
-                <Chip
-                  label={a.mode === 'exam' ? 'Exam' : 'Practice'}
-                  size="small"
-                  color={a.mode === 'exam' ? 'error' : 'primary'}
-                  variant="outlined"
-                />
-                <Typography variant="body2" color="text.secondary">
+                <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 0.5, gridColumn: { xs: '1', sm: 'auto' } }}>
+                  <Chip
+                    label={a.mode === 'exam' ? 'Exam' : 'Practice'}
+                    size="small"
+                    color={a.mode === 'exam' ? 'error' : 'primary'}
+                    variant="outlined"
+                  />
+                  <Typography variant="body2" color="text.secondary" sx={{ display: { xs: 'inline', sm: 'none' } }}>
+                    {new Date(a.startTime).toLocaleDateString()}
+                  </Typography>
+                  {a.score !== undefined ? (
+                    <Chip
+                      label={`${a.score}%`}
+                      size="small"
+                      color={a.score >= 70 ? 'success' : 'error'}
+                      sx={{ display: { xs: 'inline-flex', sm: 'none' } }}
+                    />
+                  ) : (
+                    <Chip label="In progress" size="small" variant="outlined" sx={{ display: { xs: 'inline-flex', sm: 'none' } }} />
+                  )}
+                </Stack>
+                <Typography variant="body2" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>
                   {new Date(a.startTime).toLocaleDateString()}
                 </Typography>
                 {a.score !== undefined ? (
@@ -396,9 +414,10 @@ export const AnalyticsPage = () => {
                     label={`${a.score}%`}
                     size="small"
                     color={a.score >= 70 ? 'success' : 'error'}
+                    sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
                   />
                 ) : (
-                  <Chip label="In progress" size="small" variant="outlined" />
+                  <Chip label="In progress" size="small" variant="outlined" sx={{ display: { xs: 'none', sm: 'inline-flex' } }} />
                 )}
               </Box>
             ))}

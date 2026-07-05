@@ -107,7 +107,10 @@ export const ExamTimer = ({ remainingMs, totalMs, compact = false }: ExamTimerPr
         <Typography
           variant="caption"
           color="text.secondary"
-          sx={{ fontVariantNumeric: 'tabular-nums' }}
+          sx={{
+            fontVariantNumeric: 'tabular-nums',
+            display: compact ? { xs: 'none', sm: 'block' } : 'block',
+          }}
         >
           Elapsed {formatElapsed(elapsedMs)}
         </Typography>
