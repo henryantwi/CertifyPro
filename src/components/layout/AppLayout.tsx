@@ -1,4 +1,4 @@
-import { Outlet, useNavigate, useLocation } from 'react-router';
+import { Outlet, useNavigate, useLocation, Link as RouterLink } from 'react-router';
 import {
   Box,
   AppBar,
@@ -17,6 +17,7 @@ import {
   MenuItem,
   Tooltip,
   useMediaQuery,
+  Link,
 } from '@mui/material';
 import {
   Menu as MenuIcon,
@@ -306,18 +307,25 @@ export const AppLayout = ({ children }: { children?: React.ReactNode }) => {
           >
             <MenuIcon />
           </IconButton>
-          <Typography
-            variant="h6"
-            noWrap
+          <Link
+            component={RouterLink}
+            to="/"
+            underline="none"
+            aria-label="CertifyPro home"
             sx={{
-              fontWeight: 700,
-              color: 'primary.main',
               display: { xs: 'none', sm: 'block' },
               mr: 2,
+              color: 'primary.main',
+              fontWeight: 700,
+              fontSize: '1.25rem',
+              lineHeight: 1.6,
+              '&:hover': {
+                color: 'primary.dark',
+              },
             }}
           >
             CertifyPro
-          </Typography>
+          </Link>
           <Typography
             variant="subtitle1"
             noWrap
