@@ -22,6 +22,18 @@ const baseTypography = {
 const baseShape = { borderRadius: 10 };
 
 const sharedComponents = {
+  MuiButtonBase: {
+    defaultProps: {
+      disableRipple: true,
+    },
+  },
+  MuiCssBaseline: {
+    styleOverrides: {
+      '*, *::before, *::after': {
+        WebkitTapHighlightColor: 'transparent',
+      },
+    },
+  },
   MuiButton: {
     styleOverrides: {
       root: {
