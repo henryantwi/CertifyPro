@@ -1,4 +1,4 @@
-import { Box, Button, Container, Typography, Paper, Stack, Divider } from '@mui/material';
+import { Box, Button, Container, Typography, Paper, Stack, Divider, Link } from '@mui/material';
 import { useNavigate } from 'react-router';
 import {
   School,
@@ -329,8 +329,32 @@ export const LandingPage = () => {
 
       <Divider />
       <Box sx={{ py: 3, textAlign: 'center' }}>
+        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 0.75 }}>
+          © {new Date().getFullYear()} CertifyPro
+        </Typography>
         <Typography variant="caption" color="text.secondary">
-          © {new Date().getFullYear()} CertifyPro. Built with care.
+          Created with ❤️ by{' '}
+          <Link
+            href="https://henryantwi.dev"
+            target="_blank"
+            rel="noopener noreferrer"
+            underline="hover"
+            color="text.secondary"
+            sx={{ fontWeight: 500 }}
+          >
+            Henry
+          </Link>
+          {' '}and{' '}
+          <Link
+            href="https://github.com/manaf-dev"
+            target="_blank"
+            rel="noopener noreferrer"
+            underline="hover"
+            color="text.secondary"
+            sx={{ fontWeight: 500 }}
+          >
+            Manaf
+          </Link>
         </Typography>
       </Box>
     </Box>
